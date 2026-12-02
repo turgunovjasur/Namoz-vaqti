@@ -1,0 +1,96 @@
+<?xml version="1.0"?>
+
+<trace-toc>
+    <run number="1">
+        <info>
+            <target>
+                <device platform="iOS" model="iPhone 17 Pro Max" memory-size="12262113280" name="iPhone 17 pro max (Jasur)" os-version="26.5 (23F77)" uuid="00008150-000505D13A00C01C"/>
+                <host-device platform="macOS" model="MacBook Pro" name="mac’s MacBook Pro" os-version="27.2 (26B123)" uuid="B008F02E-3DC2-5C74-AF95-7537C0C397A0"/>
+                <process type="attached" return-exit-status="0" name="Yordamchi" pid="6295" termination-reason="exit(0)"/>
+            </target>
+            <summary>
+                <start-date>2026-11-13T21:50:11.797+05:00</start-date>
+                <end-date>2026-11-13T21:51:28.159+05:00</end-date>
+                <duration>76.362002</duration>
+                <end-reason>User pressed Stop</end-reason>
+                <instruments-version>27.2 (27B52)</instruments-version>
+                <template-name>Power Profiler</template-name>
+                <recording-mode>Deferred</recording-mode>
+                <time-limit>3 minutes</time-limit>
+                <intruments-recording-settings>
+                    <instrument name="Metal Performance Overview">
+                        <options>
+                            <option key="Game Performance Overview Per-Frame Metrics" value="Enabled"/>
+                            <option key="Game Performance Overview Shader Compilation Metrics" value="Disabled"/>
+                        </options>
+                    </instrument>
+                </intruments-recording-settings>
+            </summary>
+        </info>
+        <processes>
+            <process name="kernel" pid="0" path="Unknown"/>
+            <process name="Yordamchi" pid="6295" path="/var/containers/Bundle/Application/85CE7F2F-73D8-4753-925F-9AE372C67006/Qori.app/Qori"/>
+        </processes>
+        <data>
+            <table swift-table="&quot;any_AnalysisCoreTable(value: InstrumentsPlugIn.ProcessCPUUsage(dataSource: InstrumentsPlugIn.CPUUsageModeling(profileTable: LegacyTableBridge.LegacyTables.Sampling.TimeProfiles(mustTargetAllProcesses: false, highFrequencySampling: false, needsKernelCallstack: false, recordWaitingThreads: false, contextSwitchSampling: false), bucketStart: 0, systemWeight: 0, processWeight: [:], threadWeight: [:], threadProcess: [:])))&quot;" schema="ProcessCPUUsage"/>
+            <table schema="metal-perf-overview-extended-system-metric"/>
+            <table swift-table="&quot;any_AnalysisCoreTable(value: InstrumentsPlugIn.SystemCPUUsage(dataSource: InstrumentsPlugIn.CPUUsageModeling(profileTable: LegacyTableBridge.LegacyTables.Sampling.TimeProfiles(mustTargetAllProcesses: false, highFrequencySampling: false, needsKernelCallstack: false, recordWaitingThreads: false, contextSwitchSampling: false), bucketStart: 0, systemWeight: 0, processWeight: [:], threadWeight: [:], threadProcess: [:])))&quot;" schema="SystemCPUUsage"/>
+            <table schema="cl-energy-level" target-pid="SINGLE" documentation="Represents the modeled power requirement of CoreLocation at a given point in time."/>
+            <table swift-table="&quot;any_AnalysisCoreTable(value: InstrumentsPlugIn.DisplayBrightnessLevel())&quot;" schema="DisplayBrightnessLevel" documentation="Tracks per-display brightness percentage over time intervals"/>
+            <table schema="metal-perf-overview-gpu-perf-state-stacked"/>
+            <table schema="dyld-library-load" target-pid="SINGLE"/>
+            <table schema="metal-perf-overview-process-metric"/>
+            <table schema="cl-trace" target-pid="SINGLE" documentation="Marks a transition in the Core Location API.  For example, when a thread chooses a higher accuracy level."/>
+            <table codes="&quot;0x07,0x00&quot; &quot;0x1f,0x05&quot;" target="SINGLE" schema="kdebug" documentation="Tracing the kernel and some system frameworks."/>
+            <table codes="&quot;0x2b,0xdc&quot;" target="SINGLE" schema="kdebug" documentation="Tracing the kernel and some system frameworks."/>
+            <table codes="&quot;0x31,0xca&quot;" target="SINGLE" schema="kdebug" documentation="Tracing the kernel and some system frameworks."/>
+            <table codes="&quot;0x2b,0x87&quot;" target="SINGLE" schema="kdebug" documentation="Tracing the kernel and some system frameworks."/>
+            <table codes="&quot;0x1,0x25&quot;" target="SINGLE" schema="kdebug" documentation="Tracing the kernel and some system frameworks."/>
+            <table codes="&quot;0x07,0x00&quot;" target="SINGLE" schema="kdebug" documentation="Tracing the kernel and some system frameworks."/>
+            <table codes="&quot;0x2b,0xd8&quot;" target="SINGLE" schema="kdebug" documentation="Tracing the kernel and some system frameworks."/>
+            <table codes="&quot;0x1f,0x7&quot;" target="SINGLE" schema="kdebug" documentation="Tracing the kernel and some system frameworks."/>
+            <table codes="&quot;0x2b,0x65&quot;" schema="kdebug" documentation="Tracing the kernel and some system frameworks."/>
+            <table codes="&quot;0x2d,*&quot;" schema="kdebug" callstack="user" target="SINGLE" documentation="Tracing the kernel and some system frameworks."/>
+            <table schema="metal-perf-overview-layer-metalfx-count-metric"/>
+            <table schema="metal-perf-overview-vm-system-metric"/>
+            <table schema="network-connection-detected"/>
+            <table schema="metal-perf-overview-layer-per-frame-metalfx-metric"/>
+            <table codes="&quot;0x1f,0x05&quot;" target="SINGLE" schema="kdebug-strings" documentation="Associates numeric arguments with strings in kdebug trace points."/>
+            <table schema="metal-perf-overview-ips-stacked-metric"/>
+            <table schema="metal-perf-overview-gpu-power-ctrl-state-metric"/>
+            <table schema="thread-info" documentation="Associates threads with their owning process."/>
+            <table schema="device-thermal-state-intervals" documentation="Denotes the current thermal state of the device."/>
+            <table schema="metal-perf-overview-gpu-state-metric"/>
+            <table swift-table="&quot;any_AnalysisCoreTable(value: InstrumentsPlugIn.ProcessQOSExecution())&quot;" schema="ProcessQOSExecution"/>
+            <table swift-table="&quot;any_AnalysisCoreTable(value: InstrumentsPlugIn.SystemPowerLevel())&quot;" schema="SystemPowerLevel" documentation="Tracks system power consumption levels and per-display brightness over time intervals"/>
+            <table sample-rate-micro-seconds="1000" target="SINGLE" schema="time-sample" callstack="user" all-thread-states="NO" documentation="Holds a raw CPU profiling sample."/>
+            <table schema="os-signpost" category="InduceCondition" subsystem="&quot;com.apple.ConditionInducer.LowSeverity&quot;" documentation="Holds a signpost event from the OS's Unified Logging and Tracing component."/>
+            <table target-pid="ALL" schema="os-signpost" category="PowerMetrics" subsystem="&quot;com.apple.PerfPowerMetricMonitor&quot;" documentation="Holds a signpost event from the OS's Unified Logging and Tracing component."/>
+            <table schema="metal-perf-overview-layer-gptk-duration-metric"/>
+            <table target-pid="SINGLE" context-switch-sampling="0" high-frequency-sampling="0" schema="time-profile" needs-kernel-callstack="0" record-waiting-threads="0" documentation="When combined with other time-profile samples, creates a statistical picture of where your application is spending its time."/>
+            <table swift-table="&quot;any_AnalysisCoreTable(value: InstrumentsPlugIn.ProcessSubsystemPowerImpact())&quot;" schema="ProcessSubsystemPowerImpact"/>
+            <table schema="network-connection-update"/>
+            <table schema="network-interface-detection"/>
+            <table swift-table="&quot;any_AnalysisCoreTable(value: InstrumentsPlugIn.NetworkConnectionStats())&quot;" schema="NetworkConnectionStats"/>
+            <table schema="tick" frequency="100" documentation="Provides modelers with a regular reference time for modeling fixed time-based statistics. The ticks are evenly spaced with a configurable frequency specifying the number of events to generate per second, so a tick schema with a frequency of 10 will generate a row every 100ms."/>
+            <table schema="tick" frequency="1" documentation="Provides modelers with a regular reference time for modeling fixed time-based statistics. The ticks are evenly spaced with a configurable frequency specifying the number of events to generate per second, so a tick schema with a frequency of 10 will generate a row every 100ms."/>
+            <table schema="tick" frequency="10" documentation="Provides modelers with a regular reference time for modeling fixed time-based statistics. The ticks are evenly spaced with a configurable frequency specifying the number of events to generate per second, so a tick schema with a frequency of 10 will generate a row every 100ms."/>
+            <table records-shader-compiler-stats="0" schema="metal-perf-overview-layer-duration-metric" records-per-frame-data="1"/>
+            <table schema="life-cycle-period" target-pid="SINGLE" documentation="Identifies where an application is in its lifecycle."/>
+            <table schema="metal-perf-overview-gpu-power-ctrl-state-stacked"/>
+            <table schema="metal-perf-overview-layer-per-frame-metric"/>
+            <table schema="metal-perf-overview-vm-system-metric-stacked"/>
+            <table schema="metal-perf-overview-power-system-metric-stacked"/>
+            <table swift-table="&quot;any_AnalysisCoreTable(value: InstrumentsPlugIn.DeviceChargingState())&quot;" schema="DeviceChargingState"/>
+            <table schema="metal-perf-overview-layer-count-metric"/>
+            <table schema="metal-perf-overview-layer-per-frame-gptk-metric"/>
+            <table schema="metal-perf-overview-cpu-cluster-metric"/>
+            <table schema="process-info" documentation="Associates processes with their process names."/>
+            <table swift-table="&quot;any_AnalysisCoreTable(value: InstrumentsPlugIn.ThreadCPUUsage(dataSource: InstrumentsPlugIn.CPUUsageModeling(profileTable: LegacyTableBridge.LegacyTables.Sampling.TimeProfiles(mustTargetAllProcesses: false, highFrequencySampling: false, needsKernelCallstack: false, recordWaitingThreads: false, contextSwitchSampling: false), bucketStart: 0, systemWeight: 0, processWeight: [:], threadWeight: [:], threadProcess: [:])))&quot;" schema="ThreadCPUUsage"/>
+            <table schema="metal-perf-overview-power-system-metric"/>
+            <table schema="metal-perf-overview-layer-per-frame-interval-metric"/>
+            <table schema="configured-network-interface" documentation="Maps the BSD network interface identifiers to user-friendly, displayable names."/>
+        </data>
+        <tracks/>
+    </run>
+</trace-toc>

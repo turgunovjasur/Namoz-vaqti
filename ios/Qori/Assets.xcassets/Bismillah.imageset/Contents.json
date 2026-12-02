@@ -1,0 +1,10 @@
+{
+  "images": [
+    { "filename": "bismillah.png", "idiom": "universal", "scale": "2x" },
+    {
+      "filename": "bismillah-dark.png", "idiom": "universal", "scale": "2x",
+      "appearances": [{ "appearance": "luminosity", "value": "dark" }]
+    }
+  ],
+  "info": { "author": "xcode", "version": 1 }
+}

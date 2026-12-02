@@ -1,0 +1,56 @@
+{
+  "info" : {
+    "arguments" : [
+      "devicectl",
+      "device",
+      "process",
+      "launch",
+      "--device",
+      "00008150-000505D13A00C01C",
+      "uz.namozvaqti.Qori",
+      "--json-output",
+      "output/ui/approved-widgets-2026-11-13/recovery/iphone-launch.json"
+    ],
+    "commandType" : "devicectl.device.process.launch",
+    "environment" : {
+      "TERM" : "dumb"
+    },
+    "jsonVersion" : 5,
+    "outcome" : "success",
+    "version" : "651.32"
+  },
+  "result" : {
+    "deviceIdentifier" : "664F70D9-11C3-5032-8AC2-B848CBF2DCE6",
+    "launchOptions" : {
+      "activatedWhenStarted" : true,
+      "arguments" : [
+
+      ],
+      "environmentVariables" : {
+        "TERM" : "dumb"
+      },
+      "platformSpecificOptions" : {
+
+      },
+      "startStopped" : false,
+      "terminateExistingInstances" : false,
+      "user" : {
+        "active" : true
+      }
+    },
+    "process" : {
+      "auditToken" : [
+        4294967295,
+        501,
+        501,
+        501,
+        501,
+        6256,
+        0,
+        16360
+      ],
+      "executable" : "file:///private/var/containers/Bundle/Application/9F04B910-B369-490E-9E57-34E0090B6528/Qori.app/Qori",
+      "processIdentifier" : 6256
+    }
+  }
+}

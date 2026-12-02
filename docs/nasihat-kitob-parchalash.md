@@ -1,118 +1,92 @@
-# Nasihat manbalarini tayyorlash
+# Nasihat uchun raqamlangan hadislar
 
-Nasihat matni PDFdan olinadi. Tizim nasihat yozmaydi, qayta bayon qilmaydi va
-qisqartirmaydi. Belgilar sonining yuqori yoki past chegarasi yo‘q.
+Nasihat matni PDFdan aynan olinadi. AI ishlatilmaydi, matn qayta yozilmaydi va
+qisqartirilmaydi. Roviy, hadis matni, shu raqam ostidagi boshqa rivoyatlar va
+rivoyat manbasi birga saqlanadi. Faqat satr o‘tishlari va bo‘sh joylar birxillashtiriladi.
 
-## Riyozus solihiyn: hozirgi natija
+## Hozirgi kitob
 
-- Manba: `data/books/riyozus_solihiyn.pdf`, 336 sahifa.
-- 1 833 parcha: 1 825 ta raqamli parcha va 8 ta raqamsiz kirish/bob bo‘limi.
-- 249 parcha 900 belgidan uzun. Eng uzuni 15 110 belgi, `21/9`, PDF 8–12-sahifalar.
-- Muqaddima, bob izohlari, oyatlar, rivoyatlar va yakuniy matn ham saqlangan.
-- Matni olinmagan sahifa yo‘q. Har sahifaning takroriy yuqori sarlavhasi va pastki
-  kutubxona/sahifa yozuvini chiqarib, raqamli belgilarni alohida reference maydoniga
-  o‘tkazgandan keyin, barcha parchalar matni PDFdan olingan butun matnga tengligi
-  tekshirildi. Solishtirishda faqat bo‘sh joy va satr o‘tishlari birxillashtirildi.
-- Avvalgi 1 650 ta parchaning identifikatorlari saqlangan.
-- Manba SHA-256: `f2732293766735e8abb8e08688ff5008754ed2efb3a61789fedec4e8b3226b43`.
+Kanonik manba: `shared/yordamchi_content/books/NasihatBooks/riyozus_solihiyn.pdf`.
+336 sahifadan 1 825 ta raqamlangan hadis ajratilgan. Raqamsiz muqaddima,
+muallif tarjimayi holi va bob kirishlari nasihat korpusiga kiritilmaydi.
 
-Bu sonlar aynan yuklangan PDFga tegishli. Masalan, PDFning 232-sahifasida
-raqamlash `1283/14` dan `1352/1` ga o‘tadi. Dastur manbada yo‘q matnni yaratmaydi;
-bu natija boshqa nashrlarga nisbatan kitobning to‘liqligini tasdiqlamaydi.
+- Birinchi hadis `1/1`, PDF 4-sahifa: Umar (r.a.) rivoyat qilgan amallar va niyat haqidagi hadis.
+- Eng uzun hadis `21/9`, PDF 8–12-sahifalar, 15 110 belgi; to‘liq saqlangan.
+- Oxirgi hadis `1895/6`, PDF 335–336-sahifalar; «Imom Muslim rivoyati.» bilan tugaydi.
+- Barcha 1 825 hadisning avvalgi IDsi saqlangan. Har yangi matn oldingi korpusdagi
+  uzluksiz asl parcha bilan bir xil; 364 bob kirishi va oxirgi so‘ngso‘z chiqarilgan.
+- PDF SHA-256: `f2732293766735e8abb8e08688ff5008754ed2efb3a61789fedec4e8b3226b43`.
 
-## Parcha chegarasi qanday topiladi?
+Bu sonlar shu PDFga tegishli. Uning raqamlashidagi sakrashlar va takrorlar
+tuzatilmaydi, yetishmagan hadislar yaratilmaydi. Masalan, `1283/14` dan `1352/1`
+ga sakrash bor; ikki xil hadisning birinchi raqami `1231`. Ular alohida to‘liq
+reference va ID bilan saqlanadi.
 
-1. PDF matni sahifama-sahifa olinadi. Faqat sahifa chetlaridagi takroriy yozuvlar
-   va chetdagi alohida sahifa raqami olib tashlanadi. Xuddi shu yozuv matn orasida
-   kelsa saqlanadi.
-2. `1/1.`, `2/2.` kabi belgi yangi raqamli parchani boshlaydi. Nuqta tushib qolgan
-   `79/6` yoki nuqtadan oldin bo‘sh joy qolgan `1043/3 .` ham taniladi.
-   Shu kitobda satr o‘rtasidagi `1214/1.` ham yangi parcha boshlanishidir.
-3. Keyingi raqam yoki bob sarlavhasigacha bo‘lgan matn birga olinadi. Sahifa
-   tugashi parcha tugaganini anglatmaydi; davomi keyingi sahifadan qo‘shiladi.
-4. `1-BOB`, `2- BOB`, `261-bob` kabi sarlavhalar oldingi parchani yakunlaydi.
-   Bob sarlavhasi va kirish matni shu bobning birinchi raqamli parchasiga qo‘shiladi.
-   Raqamli parchasi yo‘q bob alohida saqlanadi. Muqaddima ham alohida saqlanadi.
-5. Har parchaga ID, to‘liq matn, boshlanish/tugash sahifasi va kitobdagi raqam
-   biriktiriladi. Hech bir parcha uzun yoki qisqa bo‘lgani uchun tashlanmaydi.
+## Ajratish qoidasi
 
-Misollar:
+`scripts/build_book_corpus.py --structure hadith` rejimi:
 
-| Kitobdagi belgi | Saqlanadigan mazmun | PDF sahifasi | Belgilar |
-| --- | --- | --- | --- |
-| `1/1` | 1-bob sarlavhasi, kirish matni va birinchi raqamli parcha | 4 | 1 298 |
-| `21/9` | Bir necha sahifaga cho‘zilgan bitta to‘liq rivoyat | 8–12 | 15 110 |
-| `1214/1` | 217-bob kirishi va satr o‘rtasidan boshlangan birinchi parcha | 222–223 | 1 923 |
+1. Takroriy sahifa cheti yozuvlarini chiqaradi.
+2. `1/1.`, `79/6`, `1043/3 .` kabi belgilardan hadis boshlanishini topadi.
+   Satr o‘rtasidan boshlangan raqam ham taniladi.
+3. Keyingi raqam yoki bob sarlavhasigacha matnni to‘liq oladi. Sahifa almashishi
+   hadisni bo‘lmaydi. Rivoyat manbasi oldidan kesmaydi va uzunlik chegarasi qo‘ymaydi.
+4. Bob sarlavhasi oldingi hadisni tugatadi; keyingi raqamgacha bo‘lgan bob
+   kirishi va oyatlari nasihatga qo‘shilmaydi. Hadis ichidagi oyat/izohlar saqlanadi.
+5. Kitob yakuni uchun tekshirilgan aniq `--end-before` belgisi ishlatilishi mumkin.
+   Belgi aynan bir marta, to‘liq satrlar sifatida topilmasa skript xato beradi.
+6. ID, reference, PDF boshlanish va tugash sahifalarini yozadi. Raqam topilmasa
+   oddiy abzasni nasihatga aylantirish o‘rniga xato beradi.
 
-Matn ichidagi asl imlo tuzatilmaydi. Satr o‘tishlari bo‘sh joyga aylantiriladi.
-Matnni ma’nosiga qarab AI bilan bo‘lish hozir ishlatilmaydi.
-
-## Yangi manba qo‘shish
-
-Har yangi kitobga alohida PDF, korpus fayli va katalog IDsi ajratiladi.
-`scripts/build_book_corpus.py` orqali tayyorlanadi. `pdfplumber` kutubxonasi kerak
-(`pip install -e '.[books]'`).
+Hozirgi korpusni qayta tayyorlash (`pdfplumber` kerak):
 
 ```sh
-python scripts/build_book_corpus.py data/books/yangi_kitob.pdf data/books/yangi_kitob.json \
-  --title 'Kitob nomi' --author 'Muallif' --translator 'Tarjimon' --structure auto
+python scripts/build_book_corpus.py \
+  shared/yordamchi_content/books/NasihatBooks/riyozus_solihiyn.pdf \
+  shared/yordamchi_content/books/NasihatBooks/riyozus_solihiyn.json \
+  --title 'Riyozus solihiyn (Solihlar gulshani)' --author 'Imom Navaviy' \
+  --translator 'Anvar Ahmad' --structure hadith \
+  --end-before 'Alloh taolo:
+«Iymon keltirib, yaxshi amallar qilgan zotlarni esa iymon-e’tiqodlari sababli'
 ```
 
-- `auto`: yuqoridagi raqamli shakl topilsa raqamlar bo‘yicha, topilmasa bo‘sh
-  satrlar bilan ajralgan abzaslar bo‘yicha ajratadi.
-- `numbered`: raqamlar bo‘yicha ajratadi. Mos belgi topilmasa xato beradi.
-- `paragraphs`: bo‘sh satrlar bilan ajralgan to‘liq abzaslar bo‘yicha ajratadi.
-  Sahifa chegarasining o‘zi abzasni tugatmaydi. PDF matnida bo‘sh satrlar bo‘lmasa,
-  katta bo‘limlar bir parcha bo‘lib qolishi mumkin.
-- Raqamlash boshqacha bo‘lsa `--entry-pattern` orqali kitobning shakli beriladi.
-  Masalan, `Hikmat 1: ...` uchun:
+JSON yangilangach `shared/yordamchi_content/manifest.json` dagi uning SHA-256
+qiymati ham yangilanadi. PDFning o‘zi o‘zgartirilmaydi. Yangi kitobning raqamlash,
+bob va yakun chegaralari asl PDF bilan tekshiriladi; bu qoida ixtiyoriy kitobning
+mazmunini tushunib ajratadigan algoritm emas. `auto`, `numbered`, `paragraphs`
+umumiy rejimlari boshqa iste’molchilar uchun avvalgi xatti-harakatini saqlaydi.
 
-```sh
-python scripts/build_book_corpus.py data/books/hikmatlar.pdf data/books/hikmatlar.json \
-  --title 'Hikmatlar' --author 'Muallif' --structure numbered \
-  --entry-pattern '^Hikmat (?P<reference>\d+):\s*(?P<text>.*)'
-```
+## iPhone ilovasida
 
-Yangi kitobning tuzilishi admin tomonidan tekshiriladi: parcha boshi/oxiri,
-sahifalar, bob kirishlari va uzun parchalar asl PDF bilan solishtiriladi.
-Sarlavhalari boshqacha kitob uchun qoida moslashtiriladi. Bu har qanday PDFni
-ma’nosi bo‘yicha avtomatik mukammal ajratadigan algoritm emas.
+Raqamlangan kitoblarda yaroqli hadis raqami navbatga olish uchun ishlatiladi. Buxoriyning raqamsiz 1-jildida bob nomi va tekshirilgan rivoyatni bildiruvchi `kind: "narration"` belgisi talab qilinadi. Har kitobning hadislari
+reference dagi birinchi raqam bo‘yicha son sifatida tartiblanadi (`2` — `10` dan
+oldin). Birinchi raqam teng bo‘lsa, manbadagi tartib saqlanadi. Tasodifiy tanlash
+mavjud emas; eski `random` sozlamasi `sequential` sifatida o‘qiladi.
 
-Skan qilingan, matn qatlami yo‘q sahifalar haqida skript ogohlantiradi. Ular uchun
-avval OCR va asl sahifa bilan tekshirish kerak; skript hozir OCR qilmaydi.
+Bir nechta kitob tanlansa, ular navbatlashadi; har birining hadis tartibi alohida
+saqlanadi. Uchta o‘qilmagan nasihat, interval, kun oralig‘i, o‘qilganlik tasdig‘i
+va bildirishnoma qoidalari avvalgidek ishlaydi. Barcha hadislar tugab, o‘qilmaganlari
+tasdiqlangach yangi aylanish intervaldan keyin boshlanadi.
 
-Tekshirilgan PDF va JSON `ios/Qori/Resources/NasihatBooks/` ichiga joylanadi,
-`catalog.json` ga kitob ma’lumotlari qo‘shiladi va ilovaning yangilanishi bilan
-yetkaziladi. Hozir manbalar katalogi ilova ichida; masofadan admin yuklash paneli yo‘q.
+Yangilanishda eski muqaddima kabi raqamsiz navbat elementlari chiqariladi,
+kelajakdagi tanlovlar ketma-ket qayta tuziladi. Oldin ko‘rsatilgan yaroqli hadisning
+IDsi va o‘qilganlik holati saqlanadi. Foydalanuvchining saqlanganlari o‘chirilmaydi;
+mos ID/reference mavjud bo‘lsa telefondagi korpusdan to‘liq matn olinadi.
+Migratsiya bir marta bajariladi. Avval o‘rnatilgan kitob oflayn ishlashda davom
+etadi. «Manbalar» serverdagi katalogni yangilaydi. Kitobning PDF va korpusi
+«Yuklab olish» bosilganda olinadi. [Kitobni serverga chiqarish](../DEPLOYMENT_QA_SERVER.md).
 
-## Ilovada tanlash va yangilash
+Kartada to‘liq matn, kitob nomi, muallif, hadis raqami va PDF sahifasi ko‘rinadi.
+Bildirishnomada qisqa boshlanishi, ilova ichida esa to‘liq matn ochiladi.
 
-Standart tartib — **ketma-ket**: har kitobdagi parchalar korpus tartibida olinadi.
-Sozlamadagi **Tasodifiy** rejimda hali ishlatilmagan parchalar orasidan tanlanadi.
-Tanlangan kitoblar navbat bilan almashadi. Barcha tanlangan parchalar tugab,
-o‘qilmaganlar tasdiqlanmaguncha oldingi parcha takrorlanmaydi. Kelajak uchun
-tanlangan parchalar ham band qilinib, ilova qayta ochilganda o‘zgarmaydi.
+## Imom al-Buxoriy, «Al-Jomi’ as-sahih», 1-jild
 
-Bir vaqtda ko‘pi bilan uchta o‘qilmagan yoki kelajak uchun rejalashtirilgan
-nasihat saqlanadi. Vaqti kelgan uchta nasihat o‘qilmasa, navbat to‘xtaydi.
-Bir yoki ikkitasini o‘qish yetmaydi: uchalasi **O‘qidim** bilan tasdiqlangach,
-to‘liq interval kutiladi, so‘ng ruxsat etilgan kun oralig‘ida davom etadi.
-Nasihatni ochish, saqlash yoki bildirishnomani yopish o‘qilgan hisoblanmaydi.
-Ilova bir necha kun ochilmasa ham parchalar tashlab ketilmaydi.
+Zokirjon Ismoil tarjimasi, Toshkent, 1991. 403 sahifali PDF o‘z holida tarqatiladi. Bu nashrda boblar raqamlangan, rivoyatlarga alohida hadis raqami berilmagan. `al_jomi_as_sahih_1.json` ichida rivoyatlar asl tartibda saqlanadi. Har yozuvning `chapter` maydonida bosma sarlavha, `page_start` va `page_end` maydonlarida PDF sahifalari bor. Bobdan oldingi rivoyatlarda bo‘lim sarlavhasi ishlatiladi. `reference` bo‘sh qoladi. Ichki ID manbadagi joylashuvga asoslangan.
 
-Bildirishnoma va uning ovozi sozlamada yoqiladi. iOS mahalliy bildirishnomani
-ilova yopiq paytda ham yetkazadi; unda kitob nomi va matn boshi ko‘rinadi.
-Bildirishnoma aynan shu nasihatning IDsi bilan bog‘langan. Ruxsat berilmasa ham
-nasihatlar ilova ichidagi navbatda qoladi. Interval, kun oralig‘i, manba yoki
-tartib o‘zgarsa, faqat hali vaqti kelmagan nasihatlar qayta rejalashtiriladi.
+403 sahifalik o‘zbekcha PDFdan 1 917 ta rivoyat nasihat uchun ajratilgan. Bob muqaddimasi, unga dalil sifatida keltirilgan iqtibos va oldingi hadisga qisqa havola navbatdan chiqariladi. Savol-javoblar, roviy qo‘shgan davom va boshqa betga o‘tgan matn shu rivoyat ichida saqlanadi. Chegaralarni qiyoslashda arabcha bob muqaddimalari va raqamlangan rivoyatlar tartibidan foydalanilgan. Matn va sahifa raqamlari o‘zbekcha PDFdan olinadi. [Arabcha nashr](https://github.com/OpenITI/0275AH/tree/master/data/0256Bukhari/0256Bukhari.Sahih) · [Raqamlangan qiyosiy nashr](https://sunnah.com/bukhari)
 
-Ilova yangilanganda avval yuklangan kitobning PDFi aynan bir xil bo‘lsa, uning
-parchalar bazasi ham yangilanadi. Saqlangan va hozir ko‘rsatilayotgan nasihatlar
-ID/raqami bo‘yicha to‘liq matnga yangilanadi; tanlovlar va yangilanish vaqti saqlanadi.
-PDFning boshqa nashri eski saqlanganlar manbasini yashirincha almashtirmaydi.
+6-betdagi Maozning gapi bobga kirishda keladi. Shu bobdan besh asos sanalgan rivoyat olinadi. 169-betda Jobirning rivoyati sarimsoq haqidagi savol va javob bilan birga beriladi. 183-betda bir abzas ichidagi Anas va Sahlning ikki rivoyati alohida beriladi.
 
-Nasihat kartalari ro‘yxatida qisqa boshlanishi ko‘rinadi. Nasihat ichida va
-saqlanganlar ekranida matn satrlari cheklanmaydi. Uzun matnni
-pastga surib oxirigacha o‘qish mumkin, manba PDFiga havola ham saqlanadi.
-Shu korpusdan foydalanuvchi Telegram tarqatish adapteri uzun matnni xabar
-hajmiga mos ketma-ket xabarlarga ajratadi; matnning biror qismi tashlanmaydi.
+Eski korpusning SHA-256 qiymati va ajratish chegaralari `ios/Qori/Resources/bukhari-v1-boundaries.json` faylida. Ilova avval yuklangan 2 373 yozuvli korpusni oflayn ochganda shu jadvaldan foydalanadi. Birlashtirilgan qismlarga qo‘yilgan xatcho‘plar to‘liq rivoyatga bog‘lanadi. Avval o‘qilgan yoki ataylab saqlangan bob izohi tarix yoki saqlanganlarda qoladi. Navbatdagi tasdiqlanmagan parcha chiqariladi.
+
+`pytest tests/test_shared_content.py` bu nashrdagi har bir rivoyatning matnini PDFdan boshlanish va tugash sahifalari orasida asl tartibida qidiradi (`pdfplumber` kerak). `NasihatChecks`ga ixtiyoriy `--legacy-corpus <eski-json>` berilsa, eski yuklamadan tiklangan barcha rivoyatlar yangi korpus bilan solishtiriladi.

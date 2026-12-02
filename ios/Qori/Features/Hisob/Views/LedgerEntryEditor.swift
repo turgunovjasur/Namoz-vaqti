@@ -57,7 +57,7 @@ struct LedgerEntryEditor: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: AppSpacing.cardGap) {
                     if fixedRepayment, let loan = linkedLoan {
                         VStack(alignment: .leading, spacing: 6) {
                             Label(kind == .income ? "Kirim · Qarz qaytimi" : "Chiqim · Qarz qaytimi",
@@ -70,7 +70,7 @@ struct LedgerEntryEditor: View {
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                            .background(HisobStyle.mint, in: RoundedRectangle(cornerRadius: 16))
+                            .background(HisobStyle.mint, in: RoundedRectangle(cornerRadius: AppRadius.card))
                     } else {
                         Picker("Yozuv turi", selection: $kind) {
                             ForEach(LedgerKind.allCases) { Text($0.title).tag($0) }
@@ -82,7 +82,7 @@ struct LedgerEntryEditor: View {
                             Spacer()
                             if let availablePrincipal {
                                 Button("Hammasi") { amount = LedgerMoney.text(Decimal(availablePrincipal)) }
-                                    .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                                    .font(.subheadline.weight(.semibold)).frame(minHeight: AppControl.minimumHeight)
                                     .accessibilityLabel("Qolgan summani to‘liq kiritish")
                                     .accessibilityIdentifier("hisob.fullRepayment")
                             }
@@ -90,10 +90,10 @@ struct LedgerEntryEditor: View {
                         HStack(spacing: 8) {
                             LedgerAmountField(text: $amount, large: true, label: "Summa, so‘m", identifier: "hisob.amount")
                                 .focused($focusedField, equals: .amount)
-                                .frame(height: 54)
+                                .frame(minHeight: AppControl.minimumHeight)
                             Text("so‘m").font(.headline).foregroundStyle(.secondary)
                         }
-                    }.padding(16).background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
+                    }.padding(16).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
                     VStack(spacing: 0) {
                         if !fixedRepayment {
                             Button {
@@ -105,7 +105,7 @@ struct LedgerEntryEditor: View {
                                     Spacer(minLength: 4)
                                     Text(store.category(categoryID)?.displayName ?? "Tanlang").foregroundStyle(HisobStyle.green)
                                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                                }.frame(minHeight: 48).contentShape(Rectangle())
+                                }.frame(minHeight: AppControl.minimumHeight).contentShape(Rectangle())
                             }.buttonStyle(.plain)
                                 .accessibilityLabel("Kategoriya, " + (store.category(categoryID)?.displayName ?? "Tanlang"))
                                 .accessibilityIdentifier("hisob.categoryPicker")
@@ -118,7 +118,7 @@ struct LedgerEntryEditor: View {
                                     Text((loan.note.isEmpty ? loan.loanTitle : loan.note) + " · " + LedgerMoney.text(Decimal(store.remaining(loan))))
                                         .tag(Optional(loan.id))
                                 }
-                            }.frame(minHeight: 48)
+                            }.frame(minHeight: AppControl.minimumHeight)
                                 .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
                             Divider()
                         }
@@ -135,7 +135,8 @@ struct LedgerEntryEditor: View {
                                     .focused($focusedField, equals: .note)
                                     .lineLimit(1...4).autocorrectionDisabled(isLoan).accessibilityLabel("Izoh")
                             }.frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.vertical, 13)
+                                .padding(.vertical, 4)
+                                .frame(minHeight: AppControl.minimumHeight)
                                 .contentShape(Rectangle())
                                 .simultaneousGesture(TapGesture().onEnded { focusedField = .note })
                             Divider()
@@ -151,7 +152,7 @@ struct LedgerEntryEditor: View {
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 10)
                         }
                         if !isLoan { Divider(); addCategoryButton }
-                    }.padding(.horizontal, 16).background(Palette.card, in: RoundedRectangle(cornerRadius: 16))
+                    }.padding(.horizontal, 16).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
                     if let availablePrincipal, let paid = try? LedgerMoney.parse(amount) {
                         let left = availablePrincipal - paid
                         let preview = left < 0 ? "Summa qarz qoldig‘idan oshdi." : left == 0 ? "Saqlanganda qarz yopiladi." : "Qoladi: " + LedgerMoney.text(Decimal(left)) + " so‘m"
@@ -164,7 +165,7 @@ struct LedgerEntryEditor: View {
                             Label("Yozuvni o‘chirish", systemImage: "trash").frame(maxWidth: .infinity).padding(.vertical, 12)
                         }
                     }
-                }.padding(20)
+                }.padding(AppSpacing.pageInset)
             }.accessibilityIdentifier("hisob.entryScroll").scrollDismissesKeyboard(.interactively).background(Palette.paper)
             .keyboardDismissBar(visible: focusedField != nil, identifier: "hisob.dismissKeyboard", dismiss: dismissKeyboard)
             .navigationDestination(isPresented: $choosingCategory) {
@@ -182,14 +183,14 @@ struct LedgerEntryEditor: View {
                         .accessibilityLabel(category.displayName)
                         .accessibilityAddTraits(category.id == categoryID ? .isSelected : [])
                         .listRowBackground(Palette.card)
-                }.scrollContentBackground(.hidden).background(Palette.paper)
-                    .navigationTitle("Kategoriya").navigationBarTitleDisplayMode(.inline)
+                }.groupedPageSpacing().scrollContentBackground(.hidden).background(Palette.paper)
+                    .menuHeader("Kategoriya")
             }
-            .navigationTitle(repaymentFor != nil ? "Qaytim kiritish" : entry == nil ? "Yangi yozuv" : "Yozuvni tahrirlash").navigationBarTitleDisplayMode(.inline)
+            .formHeader(repaymentFor != nil ? "Qaytim kiritish" : entry == nil ? "Yangi yozuv" : "Yozuvni tahrirlash")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Bekor qilish") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { FormToolbarButton("Yopish") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Saqlash", action: save).bold().disabled(!canSave).accessibilityIdentifier("hisob.save")
+                    FormToolbarButton("Saqlash", action: save).bold().disabled(!canSave).accessibilityIdentifier("hisob.save")
                 }
             }
             .onAppear {
@@ -235,7 +236,7 @@ struct LedgerEntryEditor: View {
             addingCategory = true
         } label: {
             Label("Kategoriya qo‘shish", systemImage: "plus.circle")
-                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: AppControl.minimumHeight, alignment: .leading)
         }
     }
 
@@ -270,7 +271,7 @@ private struct LedgerDateRow: View {
                 Label(title, systemImage: symbol)
                 Spacer()
                 Text(LedgerDate.label(LedgerDate.key(date))).foregroundStyle(HisobStyle.green)
-            }.frame(minHeight: 48).contentShape(Rectangle())
+            }.frame(minHeight: AppControl.minimumHeight).contentShape(Rectangle())
         }.buttonStyle(.plain)
             .accessibilityLabel(title)
             .accessibilityValue(LedgerDate.label(LedgerDate.key(date)))
@@ -339,7 +340,11 @@ struct LedgerAddCategoryView: View {
                 Section {
                     TextField("Kategoriya nomi", text: $name).accessibilityLabel("Kategoriya nomi")
                         .focused($nameFocused)
-                        .submitLabel(.done).onSubmit { nameFocused = false }
+                        .submitLabel(.done).onSubmit {
+                            nameFocused = false
+                            InputKeyboard.dismiss()
+                        }
+                        .appInputRow()
                 } header: {
                     Text(kind.title + " kategoriyasi")
                 } footer: {
@@ -347,12 +352,12 @@ struct LedgerAddCategoryView: View {
                 }
                 .listRowBackground(Palette.card)
                 LedgerCategorySection(kind: kind, title: "Mavjud kategoriyalar") { EmptyView() }
-            }.scrollDismissesKeyboard(.interactively).scrollContentBackground(.hidden).background(Palette.paper)
-                .navigationTitle("Yangi kategoriya").navigationBarTitleDisplayMode(.inline)
+            }.scrollDismissesKeyboard(.interactively).groupedPageSpacing().scrollContentBackground(.hidden).background(Palette.paper)
+                .formHeader("Yangi kategoriya")
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Yopish") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { FormToolbarButton("Yopish") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Qo‘shish") {
+                        FormToolbarButton("Saqlash") {
                             if store.addCategory(name: name, kind: kind) {
                                 onSave(store.state.categories.last!.id); dismiss()
                             } else { error = store.error }
@@ -367,9 +372,8 @@ struct LedgerAddCategoryView: View {
 struct LedgerSettingsView: View {
     @EnvironmentObject private var store: LedgerStore
     @Environment(\.dismiss) private var dismiss
-    @State private var opening = "0"
+    @State private var opening = ""
     @FocusState private var openingFocused: Bool
-    @State private var negative = false
     @State private var error: String?
     @State private var loaded = false
     @State private var kind: LedgerKind = .expense
@@ -380,15 +384,16 @@ struct LedgerSettingsView: View {
                 Section {
                     HStack {
                         Text("Summa")
-                        LedgerAmountField(text: $opening, large: false, label: "Boshlang‘ich qoldiq, so‘m", identifier: "hisob.opening")
-                            .focused($openingFocused).frame(minHeight: 44)
+                        LedgerAmountField(text: $opening, large: false, label: "Boshlang‘ich qoldiq, so‘m", identifier: "hisob.opening", signed: true)
+                            .focused($openingFocused)
                         Text("so‘m").foregroundStyle(.secondary)
                     }
-                    Toggle("Manfiy qoldiq", isOn: $negative)
-                        .onChange(of: negative) { _ in InputKeyboard.dismiss() }
+                    .appInputRow()
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(TapGesture().onEnded { openingFocused = true })
                 } header: { Text("Boshlang‘ich qoldiq") }
                   footer: {
-                      Text(negative ? "Boshlang‘ich summa umumiy qoldiqdan ayriladi." : "Hisob yuritishni boshlagan kundagi pulingiz.")
+                      Text("Hisob yuritishni boshlagan kundagi pulingiz. Manfiy summa uchun oldiga minus qo‘ying.")
                   }
                   .listRowBackground(Palette.card)
                 LedgerCategorySection(kind: kind, title: "Kategoriyalar") {
@@ -396,21 +401,22 @@ struct LedgerSettingsView: View {
                         ForEach(LedgerKind.allCases) { Text($0.title).tag($0) }
                     }.pickerStyle(.segmented).onChange(of: kind) { _ in InputKeyboard.dismiss() }
                     Button {
+                        openingFocused = false
                         InputKeyboard.dismiss()
                         addingCategory = true
                     } label: { Label("Kategoriya qo‘shish", systemImage: "plus.circle") }
                 }
-            }.scrollContentBackground(.hidden).background(Palette.paper)
+            }.groupedPageSpacing().scrollContentBackground(.hidden).background(Palette.paper)
                 .keyboardDismissBar(visible: openingFocused, identifier: "hisob.settings.dismissKeyboard") {
                     openingFocused = false
                     InputKeyboard.dismiss()
                 }
-                .navigationTitle("Hisob sozlamalari").navigationBarTitleDisplayMode(.inline)
+                .formHeader("Hisob sozlamalari")
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Yopish") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { FormToolbarButton("Yopish") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Saqlash") {
-                            if store.setOpeningBalance((negative ? "-" : "") + opening) { dismiss() }
+                        FormToolbarButton("Saqlash") {
+                            if store.setOpeningBalance(opening.isEmpty ? "0" : opening) { dismiss() }
                             else { error = store.error }
                         }.bold().disabled(!loaded || !store.isAvailable)
                     }
@@ -418,8 +424,8 @@ struct LedgerSettingsView: View {
                 .disabled(!store.isAvailable)
                 .onAppear {
                     if !loaded {
-                        negative = store.state.openingBalance < 0
-                        opening = LedgerMoney.text(abs(Decimal(store.state.openingBalance)))
+                        let balance = store.state.openingBalance
+                        opening = balance == 0 ? "" : LedgerMoney.text(Decimal(balance))
                         loaded = true
                     }
                 }
@@ -451,8 +457,9 @@ private struct LedgerCategorySection<Controls: View>: View {
                             if !store.setDefaultCategory(category.id) { error = store.error }
                         } label: { Label("Asosiy qilish", systemImage: "star") }
                         if !category.isFallback {
-                            Button(role: .destructive) { deleting = category } label: {
-                                Label("O‘chirish", systemImage: "trash")
+                            let archives = store.categoryHasHistory(category.id)
+                            Button(role: archives ? nil : .destructive) { deleting = category } label: {
+                                Label(archives ? "Arxivlash" : "O‘chirish", systemImage: archives ? "archivebox" : "trash")
                             }
                         }
                     } label: {
@@ -474,10 +481,11 @@ private struct LedgerCategorySection<Controls: View>: View {
             Text("Yangi yozuvda asosiy kategoriya tanlanadi.")
         }
         .listRowBackground(Palette.card)
-        .confirmationDialog("«\(deleting?.name ?? "")» kategoriyasi o‘chirilsinmi?",
+        .confirmationDialog(categoryActionTitle,
                             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible, presenting: deleting) { category in
-            Button("O‘chirish", role: .destructive) {
+            let archives = store.categoryHasHistory(category.id)
+            Button(archives ? "Arxivlash" : "O‘chirish", role: archives ? nil : .destructive) {
                 if !store.deleteCategory(category.id) { error = store.error }
                 deleting = nil
             }
@@ -490,6 +498,12 @@ private struct LedgerCategorySection<Controls: View>: View {
             }
         }.ledgerAlert($error)
     }
+
+    private var categoryActionTitle: String {
+        guard let category = deleting else { return "" }
+        let action = store.categoryHasHistory(category.id) ? "arxivlansinmi" : "o‘chirilsinmi"
+        return "«\(category.name)» kategoriyasi \(action)?"
+    }
 }
 
 // Format synchronously in the native input delegate so fast typing cannot be
@@ -499,16 +513,18 @@ private struct LedgerAmountField: UIViewRepresentable {
     let large: Bool
     let label: String
     let identifier: String
+    var signed = false
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> UITextField {
         let field = UITextField()
         field.delegate = context.coordinator
-        field.keyboardType = .decimalPad
+        field.keyboardType = signed ? .numbersAndPunctuation : .decimalPad
         field.textAlignment = large ? .natural : .right
         field.attributedPlaceholder = NSAttributedString(string: "0", attributes: [.foregroundColor: UIColor(Palette.mutedInk)])
         field.font = UIFontMetrics(forTextStyle: large ? .largeTitle : .body)
             .scaledFont(for: .systemFont(ofSize: large ? 42 : 17, weight: large ? .semibold : .regular))
+        field.adjustsFontForContentSizeCategory = true
         field.adjustsFontSizeToFitWidth = true
         field.minimumFontSize = large ? 20 : 12
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -516,6 +532,11 @@ private struct LedgerAmountField: UIViewRepresentable {
         field.accessibilityIdentifier = identifier
         return field
     }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextField, context: Context) -> CGSize? {
+        guard let width = proposal.width else { return nil }
+        return CGSize(width: width, height: uiView.intrinsicContentSize.height)
+    }
+
     func updateUIView(_ field: UITextField, context: Context) {
         context.coordinator.parent = self
         field.accessibilityLabel = label
@@ -535,7 +556,7 @@ private struct LedgerAmountField: UIViewRepresentable {
             let proposed = current.replacingCharacters(in: editRange, with: string)
             let prefix = (proposed as NSString).substring(to: editRange.location + (string as NSString).length)
             let significantCount = prefix.filter { !$0.isWhitespace }.count
-            let formatted = LedgerMoney.groupedInput(proposed)
+            let formatted = LedgerMoney.groupedInput(proposed, signed: parent.signed)
             field.text = formatted
             parent.text = formatted
             var offset = 0
@@ -607,17 +628,16 @@ private struct LedgerLoanDetail: View {
                             }
                         }.listRowBackground(Palette.card)
                     }
-                }.scrollContentBackground(.hidden).background(Palette.paper)
+                }.groupedPageSpacing().scrollContentBackground(.hidden).background(Palette.paper)
                     .safeAreaInset(edge: .bottom) {
                         if remaining > 0 {
                             Button { paying = true } label: {
                                 Label("Qaytim kiritish", systemImage: "arrow.left.arrow.right")
-                                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 16)
-                            }.buttonStyle(LedgerPrimaryButton()).accessibilityIdentifier("hisob.repay")
+                            }.buttonStyle(AppPrimaryButtonStyle()).accessibilityIdentifier("hisob.repay")
                                 .padding(.horizontal, 20).padding(.vertical, 8).background(Palette.paper)
                         }
                     }
-                    .navigationTitle("Qarz").navigationBarTitleDisplayMode(.inline)
+                    .menuHeader("Qarz")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Yopish") { dismiss() } }
                         ToolbarItem(placement: .confirmationAction) { Button("Tahrirlash") { editing = .init(entry: loan) } }

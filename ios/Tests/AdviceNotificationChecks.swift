@@ -14,6 +14,10 @@ import UserNotifications
         ]
         let plan = AdviceNotifications.requests(for: state, at: now)
         precondition(plan.count == 2)
+        precondition(AdviceNotifications.requests(for: state, at: now, enabled: false).isEmpty)
+        state.modulePausedAt = now
+        precondition(AdviceNotifications.requests(for: state, at: now).isEmpty)
+        state.modulePausedAt = nil
         let target = state.queue.items[1]
         precondition(plan[0].identifier == "nasihat.\(target.id)")
         precondition(plan[0].content.title == book.title)

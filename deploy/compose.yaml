@@ -1,0 +1,11 @@
+name: yordamchi
+services:
+  books:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: ["caddy", "run", "--config", "/etc/caddy/books.Caddyfile", "--adapter", "caddyfile"]
+    ports:
+      - "172.18.0.1:18087:8080"
+    volumes:
+      - ./books.Caddyfile:/etc/caddy/books.Caddyfile:ro
+      - ./public:/srv/books:ro

@@ -1,0 +1,14 @@
+{
+  "quran/quran-uthmani.txt": "bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8",
+  "fonts/AmiriQuranColored.ttf": "4c52054402159dea838f549740cb82301f36143c72991c3a7382a39ad56ef7a2",
+  "fonts/AmiriQuran-OFL.txt": "b32e3b24e2a943b8acbf6ab8d5499bfed737d5176091b7341a8c1e7fbcdeb0fa",
+  "quran/quran-simple.txt": "f3268cfe7a400add8a8024fe23368d66f58cc8baa51773fe94e323625c66344b",
+  "quran/surah-names.txt": "b914168002fc4b30e7c63c5d32a52fb76b230c9f28a6b1c0fb7d4f6da077dec1",
+  "quran/uz-sodik.txt": "6f065883151ef7da3ffff8ab804074e1a219f223397ac788453f5ae62c240d5c",
+  "prayer/prayer-regions.json": "31574fc835ad314f8685e418a5ab0b5cb902ddfb2f43a3e09cbcc007116540a7",
+  "books/NasihatBooks/riyozus_solihiyn.pdf": "f2732293766735e8abb8e08688ff5008754ed2efb3a61789fedec4e8b3226b43",
+  "books/NasihatBooks/riyozus_solihiyn.json": "fdf422f9b53597f5f6132aae923fd78cb5577c346bbcdc269d084bdcd69ff429",
+  "books/NasihatBooks/catalog.json": "14737ea781268c539892c2439be501af3eb0a7a79462de2c56f916ffd17ab746",
+  "books/NasihatBooks/al_jomi_as_sahih_1.pdf": "4194a4275c6ee50c72ba436da76bedcd1af46a3c390a344bec540731f7f42b9c",
+  "books/NasihatBooks/al_jomi_as_sahih_1.json": "8967af5609289370afab2e0b38da20a6c616ec7138b9b9d01a3a564ffca36b10"
+}

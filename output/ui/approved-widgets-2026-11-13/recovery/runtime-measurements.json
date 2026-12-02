@@ -1,0 +1,31 @@
+{
+  "markers": {
+    "foreground_start": 1794584850.3637838,
+    "background_start": 1794584921.75239,
+    "background_end": 1794584996.766516
+  },
+  "samples": [
+    {
+      "phase": "foreground",
+      "pid": 14898,
+      "wall_seconds": 55.656535148620605,
+      "cpu_seconds": 0.29,
+      "average_one_core_percent": 0.5210529171922168,
+      "rss_first_kb": 400544,
+      "rss_last_kb": 350032,
+      "first_epoch": 1794584859.541343,
+      "last_epoch": 1794584915.1978781
+    },
+    {
+      "phase": "background",
+      "pid": 14898,
+      "wall_seconds": 60.670547008514404,
+      "cpu_seconds": 0.0,
+      "average_one_core_percent": 0.0,
+      "rss_first_kb": 357616,
+      "rss_last_kb": 334960,
+      "first_epoch": 1794584930.3526871,
+      "last_epoch": 1794584991.0232341
+    }
+  ]
+}

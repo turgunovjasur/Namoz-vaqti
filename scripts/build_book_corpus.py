@@ -7,14 +7,11 @@ Review the extracted passages against the original PDF before enabling.
 import argparse
 import hashlib
 import json
-import sys
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import pdfplumber
 
-from namoz_bot.infrastructure.books import NUMBERED_ENTRY, BookCorpus, extract_passages
+from book_corpus import NUMBERED_ENTRY, BookCorpus, extract_passages
 
 
 def main() -> None:
@@ -24,13 +21,19 @@ def main() -> None:
     parser.add_argument("--title", required=True)
     parser.add_argument("--author", required=True)
     parser.add_argument("--translator", default="")
-    parser.add_argument("--structure", choices=["auto", "numbered", "paragraphs"], default="auto")
+    parser.add_argument(
+        "--structure", choices=["auto", "numbered", "paragraphs", "hadith"], default="auto"
+    )
+    parser.add_argument(
+        "--end-before", help="Exact complete lines marking the book's closing section"
+    )
     parser.add_argument("--entry-pattern", default=NUMBERED_ENTRY,
                         help="Regex with named reference and text groups for numbered entries")
     args = parser.parse_args()
     with pdfplumber.open(args.pdf) as document:
         pages = [page.extract_text() or "" for page in document.pages]
-    passages = extract_passages(pages, structure=args.structure, entry_pattern=args.entry_pattern)
+    passages = extract_passages(pages, structure=args.structure, entry_pattern=args.entry_pattern,
+                                end_before=args.end_before)
     if args.output.exists():
         previous = BookCorpus.load(args.output)
         # Keep existing bookmark IDs when a short-only corpus is expanded.
@@ -55,6 +58,7 @@ def main() -> None:
     data["extraction"] = {
         "structure": args.structure,
         "entry_pattern": args.entry_pattern,
+        "end_before": args.end_before,
         "page_count": len(pages),
         "pages_without_text": [i for i, page in enumerate(pages, 1) if not page.strip()],
         "max_chars": None,

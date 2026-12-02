@@ -1,0 +1,140 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "8D99E08B-31E5-410D-9121-4016F1EE407C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-home-disabled_0_2C6103CF-5B1C-4A90-8749-1D044012A1C9.png",
+        "timestamp" : 1794572178.748
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "C61D2E2E-8871-4A46-84BA-D0D7CC71F7BE.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-home-minute-changed_0_BBB9AEAC-C901-48DC-8737-BA673FC9FE0F.png",
+        "timestamp" : 1794572160.433
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "CEDF8114-73CD-4362-BB64-418C3B2E69A8.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-home-prayer_0_39A8F52D-67C7-4AC5-A17C-59EE15D08D24.png",
+        "timestamp" : 1794572119.675
+      }
+    ],
+    "testIdentifier" : "MenuUITests/testWidgetKeepsPrayerAndHidesDisabledModule()",
+    "testIdentifierURL" : "test://com.apple.xcode/Qori/HisobUITests/MenuUITests/testWidgetKeepsPrayerAndHidesDisabledModule"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "329258E0-66B1-4B84-AB11-ED4A9491804F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-nasihat-large_0_11411E3A-25A1-4D03-83AD-E5247AC42BAE.png",
+        "timestamp" : 1794572226.305
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "9D557625-3B90-4585-85ED-397884B076A0.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-nasihat-medium_0_70E0A02C-7372-495A-9743-788EA7EE4663.png",
+        "timestamp" : 1794572225.363
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "678AD4EE-9499-470D-AEB3-B0381ACBF396.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-nasihat-small_0_DACAAE77-1262-4212-A27B-409C1F915E52.png",
+        "timestamp" : 1794572224.596
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "E7804F84-143C-4EC2-92F5-4C5B3C6C5743.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-eslatmalar-large_0_20061D97-EB5E-407A-8555-54A50BD65820.png",
+        "timestamp" : 1794572222.829
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "2F24F8E0-F2C9-4927-AFDE-356FEDCFF9AF.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-eslatmalar-medium_0_1F0A7590-EE4E-46BD-B66A-FF3224CC7B3A.png",
+        "timestamp" : 1794572221.347
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "21E92E1E-8E70-488D-8A4B-E997F37307C1.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-eslatmalar-small_0_73CAE943-819A-4472-9C46-AB7FBBBD6E96.png",
+        "timestamp" : 1794572220.288
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "4086BB41-63B8-4E13-9323-8D122A532AAC.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-hisob-medium_0_C774235B-F382-4E83-B848-0D64FB04E909.png",
+        "timestamp" : 1794572218.545
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "490D9021-A905-4989-8FA8-4DAC7A0E5198.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-hisob-small_0_02674815-6DAB-4A33-8184-1D7AD45F79E2.png",
+        "timestamp" : 1794572217.32
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "51C5EC2C-48F0-43B3-B331-935B21D876B1.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-namoz-large_0_19343F31-0CE9-4297-B956-9A22C5166818.png",
+        "timestamp" : 1794572215.054
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "A44DB9C1-CDF7-4882-9830-319100A7628E.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-namoz-medium_0_C6F69969-695B-4EFC-95A0-D3D67224B738.png",
+        "timestamp" : 1794572213.958
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "C77B7B0C-3A0E-488A-8DDE-CB30E49B654F",
+        "deviceName" : "Yordamchi Widget Verification",
+        "exportedFileName" : "F420BCAD-90FE-41B1-9277-4ED92AAB4C63.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Widget-namoz-small_0_E56F22FD-E450-476C-8D0A-7C8DE9ABFFB5.png",
+        "timestamp" : 1794572212.874
+      }
+    ],
+    "testIdentifier" : "WidgetUITests/testAllApprovedGallerySizes()",
+    "testIdentifierURL" : "test://com.apple.xcode/Qori/HisobUITests/WidgetUITests/testAllApprovedGallerySizes"
+  }
+]

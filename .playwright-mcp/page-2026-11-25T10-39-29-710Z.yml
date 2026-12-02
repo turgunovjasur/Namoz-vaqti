@@ -1,0 +1,271 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e4]:
+    - navigation [ref=e6]:
+      - generic [ref=e7]:
+        - link [ref=e11] [cursor=pointer]:
+          - /url: /ru
+          - img "Quran.com" [ref=e12]
+        - generic [ref=e16]:
+          - generic "Open tooltip" [ref=e18]:
+            - link "Войти" [ref=e19] [cursor=pointer]:
+              - /url: /ru/login?r=%2F%25D0%25BA%25D0%25BE%25D1%2580%25D0%25BE%25D0%25B2%25D0%25B0%3FstartingVerse%3D5
+          - generic "Open tooltip" [ref=e22]:
+            - button "Поиск" [ref=e23] [cursor=pointer]
+          - generic "Open tooltip" [ref=e27]:
+            - button "Языки" [ref=e28] [cursor=pointer]
+          - generic "Open tooltip" [ref=e32]:
+            - button "Изменить настройки" [ref=e33] [cursor=pointer]
+          - generic [ref=e39]:
+            - generic [ref=e40]:
+              - generic [ref=e42]:
+                - button "Сура" [pressed] [ref=e43] [cursor=pointer]
+                - button "Стих" [ref=e44] [cursor=pointer]
+                - button "Джуз" [ref=e45] [cursor=pointer]
+                - button "Страница" [ref=e46] [cursor=pointer]
+              - generic "Open tooltip" [ref=e52]:
+                - button "Закрыть боковую панель навигации" [ref=e53] [cursor=pointer]
+            - paragraph [ref=e57]:
+              - text: "Совет: попробуйте перемещаться с помощью"
+              - generic [ref=e58]: ⌘K
+          - generic "Open tooltip" [ref=e60]:
+            - button "Открыть панель навигации" [ref=e61] [cursor=pointer]
+    - generic [ref=e65]:
+      - generic [ref=e66]:
+        - generic [ref=e67]:
+          - paragraph [ref=e70] [cursor=pointer]:
+            - button "2. Al-Baqarah" [ref=e71]
+          - generic [ref=e77]:
+            - paragraph
+            - generic [ref=e78]:
+              - generic [ref=e79]:
+                - button "Редактировать закладки для чтения" [ref=e80] [cursor=pointer]
+                - link "Страница 2" [ref=e83] [cursor=pointer]:
+                  - /url: /ru/page/2
+              - paragraph [ref=e84]:
+                - link "Джуз 1" [ref=e85] [cursor=pointer]:
+                  - /url: /ru/juz/1
+                - text: /
+                - link "Хизб 1" [ref=e86] [cursor=pointer]:
+                  - /url: /ru/hizb/1
+          - generic [ref=e88]:
+            - tablist "Чтение" [ref=e89]:
+              - tab "Стих за стихом" [selected] [ref=e90] [cursor=pointer]
+              - tab "Чтение" [ref=e96] [cursor=pointer]
+            - generic "Open tooltip" [ref=e102]:
+              - button "Изменить настройки" [ref=e103] [cursor=pointer]
+        - status [ref=e110]
+      - generic [ref=e112]:
+        - complementary [ref=e113]:
+          - generic [ref=e114]:
+            - paragraph [ref=e115]:
+              - text: Switch Quran.com to
+              - button "English" [ref=e116] [cursor=pointer]
+            - button "Продолжить русский" [ref=e117] [cursor=pointer]
+          - button "Закрыть переключатель языка" [ref=e118] [cursor=pointer]
+        - generic [ref=e122]:
+          - generic [ref=e123]:
+            - generic [ref=e124]:
+              - generic [aria-hidden] [ref=e128]: "002"
+              - generic [ref=e129]:
+                - generic [ref=e130]:
+                  - heading "2. Сура Al-Baqarah" [level=1] [ref=e131]
+                  - heading "Корова" [level=2] [ref=e132]
+                - paragraph [ref=e133]: Прочитайте и послушайте всю суру. Al-Baqarah (Глава 2), состоящий из 286 стихи. Раскрыто в Медина (Юз) 1Он включает в себя полный арабский текст с диакритическими знаками, переводами, тафсирами, пословным переводом и аудиозаписями. Махер аль-Муайкли, Абдул Басит и другие чтецы.
+            - generic [ref=e134]:
+              - generic [ref=e135]:
+                - button "Воспроизвести суру Al-Baqarah" [ref=e137] [cursor=pointer]:
+                  - generic [ref=e141]: Слушать
+                - link "Информация о суре" [ref=e142] [cursor=pointer]:
+                  - /url: /ru/корова/info
+                  - generic [ref=e145]: информация
+              - button "Перевод" [ref=e147] [cursor=pointer]
+          - generic [ref=e153]: Во имя Аллаха — Милостивого, Милосердного
+        - generic [ref=e163]:
+          - generic [ref=e164]:
+            - generic [ref=e165]:
+              - generic [ref=e166]:
+                - link "2:5" [ref=e168] [cursor=pointer]:
+                  - /url: /ru/%D0%BA%D0%BE%D1%80%D0%BE%D0%B2%D0%B0/5
+                - generic "Open tooltip" [ref=e172]:
+                  - button "Воспроизвести суру Al-Baqarah" [ref=e173] [cursor=pointer]
+                - generic "Open tooltip" [ref=e180]:
+                  - button "Закладка" [ref=e181] [cursor=pointer]
+              - generic [ref=e187]:
+                - generic [ref=e189]:
+                  - generic "Open tooltip" [ref=e192]:
+                    - button "Копировать Параметры"
+                  - generic "Open tooltip" [ref=e193]:
+                    - button "Копировать текст" [ref=e194] [cursor=pointer]
+                - generic "Open tooltip" [ref=e202]:
+                  - button "Делиться" [ref=e203] [cursor=pointer]
+                - generic "Open tooltip" [ref=e213]:
+                  - button "Сделайте заметку или сделайте размышление" [ref=e214] [cursor=pointer]
+                - generic "Open tooltip" [ref=e224]:
+                  - button "Более" [ref=e225] [cursor=pointer]
+            - generic [ref=e231]:
+              - generic [ref=e232]:
+                - generic [ref=e233]:
+                  - generic [ref=e234]: اولايك على هدى من ربهم واولايك هم المفلحون ٥
+                  - generic [ref=e235]: أُو۟لَـٰٓئِكَ عَلَىٰ هُدًۭى مِّن رَّبِّهِمْ ۖ وَأُو۟لَـٰٓئِكَ هُمُ ٱلْمُفْلِحُونَ ٥
+                - generic [ref=e237]:
+                  - button [ref=e238] [cursor=pointer]:
+                    - generic "Open popover" [ref=e240]:
+                      - generic "Open tooltip" [ref=e241]: ﱣ
+                  - button [ref=e242] [cursor=pointer]:
+                    - generic "Open popover" [ref=e244]:
+                      - generic "Open tooltip" [ref=e245]: ﱤ
+                  - button [ref=e246] [cursor=pointer]:
+                    - generic "Open popover" [ref=e248]:
+                      - generic "Open tooltip" [ref=e249]: ﱥ
+                  - button [ref=e250] [cursor=pointer]:
+                    - generic "Open popover" [ref=e252]:
+                      - generic "Open tooltip" [ref=e253]: ﱦ
+                  - button [ref=e254] [cursor=pointer]:
+                    - generic "Open popover" [ref=e256]:
+                      - generic "Open tooltip" [ref=e257]: ﱧﱨ
+                  - button [ref=e258] [cursor=pointer]:
+                    - generic "Open popover" [ref=e260]:
+                      - generic "Open tooltip" [ref=e261]: ﱩ
+                  - button [ref=e262] [cursor=pointer]:
+                    - generic "Open popover" [ref=e264]:
+                      - generic "Open tooltip" [ref=e265]: ﱪ
+                  - button [ref=e266] [cursor=pointer]:
+                    - generic "Open popover" [ref=e268]:
+                      - generic "Open tooltip" [ref=e269]: ﱫ
+                  - button "ﱬ" [ref=e270] [cursor=pointer]
+              - paragraph [ref=e274]:
+                - generic [ref=e275]: Они следуют верному руководству от их Господа, и они являются преуспевшими.
+            - generic [ref=e276]:
+              - generic:
+                - button
+              - generic [ref=e277]:
+                - button "Тафсиры" [ref=e278] [cursor=pointer]
+                - separator [ref=e284]
+                - button "Уроки" [ref=e285] [cursor=pointer]
+                - separator [ref=e292]
+                - button "Размышления" [ref=e293] [cursor=pointer]
+              - generic:
+                - button
+          - separator [ref=e299]
+      - complementary "Оставайтесь на связи с Кораном ❤️" [ref=e300]:
+        - button "Закрывать" [ref=e301] [cursor=pointer]
+        - generic [ref=e304]:
+          - paragraph [ref=e305]: Оставайтесь на связи с Кораном ❤️
+          - paragraph [ref=e306]: Короткие, но содержательные напоминания, чтобы перезагрузиться, поразмышлять и оставаться на связи с Кораном.
+          - generic [ref=e307]:
+            - textbox "Введите адрес электронной почты" [ref=e310]
+            - button "Подписаться" [ref=e311] [cursor=pointer]
+      - navigation "Связанные ресурсы по Корану" [ref=e313]:
+        - 'link "Следующая сура: Ali ''Imran" [ref=e314] [cursor=pointer]':
+          - /url: /ru/%D1%81%D0%B5%D0%BC%D0%B5%D0%B9%D1%81%D1%82%D0%B2%D0%BE-%D0%B8%D0%BC%D1%80%D0%B0%D0%BD%D0%B0
+        - link "Тафсир суры Al-Baqarah" [ref=e315] [cursor=pointer]:
+          - /url: /ru/%D0%BA%D0%BE%D1%80%D0%BE%D0%B2%D0%B0/1/tafsirs/ru-tafseer-al-saddi
+    - contentinfo [ref=e316]:
+      - generic [ref=e317]:
+        - generic [ref=e318]:
+          - generic [ref=e319]:
+            - generic [ref=e320]:
+              - img "Quran.com" [ref=e322]
+              - generic [ref=e325]:
+                - paragraph [ref=e326]: Оставайтесь на связи с Кораном ❤️
+                - paragraph [ref=e327]: Короткие, но содержательные напоминания, чтобы перезагрузиться, поразмышлять и оставаться на связи с Кораном.
+                - generic [ref=e328]:
+                  - textbox "Введите адрес электронной почты" [ref=e331]
+                  - button "Подписаться" [ref=e332] [cursor=pointer]
+              - paragraph [ref=e334]: Читайте, слушайте, ищите и размышляйте над Кораном
+            - paragraph [ref=e335]:
+              - text: Quran.com — это надёжная платформа, используемая миллионами людей по всему миру для чтения, поиска, прослушивания и размышления над Кораном на разных языках. Она предоставляет переводы, тафсир, декламацию, пословный перевод и инструменты для более глубокого изучения, делая Коран доступным каждому. Quran.com, как садака джария, стремится помочь людям глубже проникнуть в Коран. При поддержке
+              - link "Quran Foundation" [ref=e336] [cursor=pointer]:
+                - /url: https://quran.foundation
+              - text: ", некоммерческой организации, имеющей статус 501(c)(3), Quran.com продолжает развиваться как бесплатный и ценный ресурс для всех. Альхамдулиллях."
+          - generic [ref=e337]:
+            - generic [ref=e338]:
+              - generic [ref=e339]: Навигация
+              - link "Дом" [ref=e341] [cursor=pointer]:
+                - /url: /ru
+              - link "Коран Радио" [ref=e343] [cursor=pointer]:
+                - /url: /ru/radio
+              - link "Чтецы" [ref=e345] [cursor=pointer]:
+                - /url: /ru/reciters
+              - link "О нас" [ref=e347] [cursor=pointer]:
+                - /url: /ru/about-us
+              - link "Разработчики" [ref=e349] [cursor=pointer]:
+                - /url: /ru/developers
+              - link "Обновления продуктов" [ref=e351] [cursor=pointer]:
+                - /url: /ru/product-updates
+              - link "Обратная связь" [ref=e353] [cursor=pointer]:
+                - /url: https://feedback.quran.com/
+              - link "Помощь" [ref=e355] [cursor=pointer]:
+                - /url: /ru/support
+              - link "Пожертвовать" [ref=e357] [cursor=pointer]:
+                - /url: https://quran.org/#donate
+            - generic [ref=e358]:
+              - generic [ref=e359]: Наши проекты
+              - link "Quran.com" [ref=e361] [cursor=pointer]:
+                - /url: /ru
+              - link "Quran For Android" [ref=e363] [cursor=pointer]:
+                - /url: https://play.google.com/store/apps/details?id=com.quran.labs.androidquran&hl=en&pli=1
+              - link "Quran iOS" [ref=e365] [cursor=pointer]:
+                - /url: https://apps.apple.com/us/app/quran-by-quran-com-%D9%82%D8%B1%D8%A2%D9%86/id1118663303
+              - link "QuranReflect.com" [ref=e367] [cursor=pointer]:
+                - /url: https://quranreflect.com
+              - link "Quran Space" [ref=e369] [cursor=pointer]:
+                - /url: https://quran.space/
+              - link "Quran.ai" [ref=e371] [cursor=pointer]:
+                - /url: https://quran.ai
+              - link "Quran Audio" [ref=e373] [cursor=pointer]:
+                - /url: https://quran.audio
+              - link "Sunnah.com" [ref=e375] [cursor=pointer]:
+                - /url: https://sunnah.com
+              - link "Nuqayah.com" [ref=e377] [cursor=pointer]:
+                - /url: https://nuqayah.com
+              - link "Legacy.Quran.com" [ref=e379] [cursor=pointer]:
+                - /url: https://legacy.quran.com
+              - link "Corpus.Quran.com" [ref=e381] [cursor=pointer]:
+                - /url: https://corpus.quran.com
+              - generic [ref=e382]:
+                - text: Некоммерческие проекты, принадлежащие, управляемые или спонсируемые
+                - link "Quran Foundation" [ref=e383] [cursor=pointer]:
+                  - /url: https://quran.foundation
+            - generic [ref=e384]:
+              - generic [ref=e385]: Популярные ссылки
+              - link "Молитвы из Корана" [ref=e387] [cursor=pointer]:
+                - /url: /ru/duas
+              - link "Аят дня из Корана" [ref=e389] [cursor=pointer]:
+                - /url: /ru/daily
+              - link "Ayatul Kursi" [ref=e391] [cursor=pointer]:
+                - /url: /ru/ayatul-kursi
+              - link "Surah Yaseen" [ref=e393] [cursor=pointer]:
+                - /url: /ru/%D0%B9%D0%B0-%D1%81%D0%B8%D0%BD
+              - link "Surah Al Mulk" [ref=e395] [cursor=pointer]:
+                - /url: /ru/%D0%B2%D0%BB%D0%B0%D1%81%D1%82%D1%8C
+              - link "Surah Ar-Rahman" [ref=e397] [cursor=pointer]:
+                - /url: /ru/%D0%BC%D0%B8%D0%BB%D0%BE%D1%81%D1%82%D0%B8%D0%B2%D1%8B%D0%B9
+              - link "Surah Al Waqi'ah" [ref=e399] [cursor=pointer]:
+                - /url: /ru/%D1%81%D0%BE%D0%B1%D1%8B%D1%82%D0%B8%D0%B5
+              - link "Surah Al Kahf" [ref=e401] [cursor=pointer]:
+                - /url: /ru/%D0%BF%D0%B5%D1%89%D0%B5%D1%80%D0%B0
+              - link "Surah Al Muzzammil" [ref=e403] [cursor=pointer]:
+                - /url: /ru/%D0%B7%D0%B0%D0%BA%D1%83%D1%82%D0%B0%D0%B2%D1%88%D0%B8%D0%B9%D1%81%D1%8F
+        - generic [ref=e404]:
+          - generic [ref=e405]:
+            - generic [ref=e406]:
+              - link "Карта сайта" [ref=e407] [cursor=pointer]:
+                - /url: /sitemap.xml
+              - link "Конфиденциальность" [ref=e408] [cursor=pointer]:
+                - /url: /ru/privacy
+              - link "Условия и положения" [ref=e409] [cursor=pointer]:
+                - /url: /ru/terms-and-conditions
+            - generic [ref=e410]:
+              - text: © 2026
+              - link "Quran.com" [ref=e411] [cursor=pointer]:
+                - /url: /ru
+              - text: . Все права защищены
+          - generic [ref=e412]:
+            - link "Способствовать" [ref=e413] [cursor=pointer]:
+              - /url: https://quran.org/#donate
+            - generic "Open tooltip" [ref=e421]:
+              - button "Авто" [ref=e422] [cursor=pointer]
+            - generic "Open tooltip" [ref=e435]:
+              - button "русский" [ref=e436] [cursor=pointer]
+  - alert [ref=e448]

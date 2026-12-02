@@ -18,6 +18,28 @@ import Foundation
         var prefs = AdvicePreferences()
         prefs.selectedBooks = [book.id]
         precondition(prefs.order == .sequential)
+        let intro = AdvicePassage(id: "intro", text: "Muallif va muqaddima", pageStart: 1, pageEnd: 3, reference: "")
+        let report = AdvicePassage(id: "report", text: "Rivoyat", pageStart: 2, pageEnd: 3,
+                                   reference: "", chapter: "1-bob. Vahiy", kind: "narration")
+        let decoded = try JSONDecoder().decode(AdvicePassage.self, from: JSONEncoder().encode(report))
+        precondition(decoded.sourceCitation == "1-bob. Vahiy · PDF sahifasi: 2–3")
+        let note = AdvicePassage(id: "note", text: "Bob izohi", pageStart: 6, pageEnd: 6, reference: "", chapter: "Iymon kitobi")
+        let chapterBook = AdviceCorpus(title: "Kitob", author: "", translator: "", passages: [intro, note, decoded])
+        precondition(chapterBook.hadiths == [report])
+        let numbered = AdviceCorpus(title: "Manba", author: "Muallif", translator: "", passages: [
+            intro,
+            AdvicePassage(id: "ten", text: "O‘ninchi. Imom Muslim rivoyati.", pageStart: 5, pageEnd: 5, reference: "10/2"),
+            AdvicePassage(id: "two", text: "Ikkinchi. Imom Buxoriy rivoyati.", pageStart: 4, pageEnd: 5, reference: "2/1"),
+            AdvicePassage(id: "one", text: "Birinchi. Imom Muslim rivoyati.", pageStart: 4, pageEnd: 4, reference: "1/1")
+        ])
+        var numberedQueue = AdviceQueue()
+        numberedQueue.reconcile(at: date(11, 8), preferences: prefs, books: [book], corpora: [book.id: numbered], calendar: calendar)
+        precondition(numberedQueue.items.map(\.advice.passage.reference) == ["1/1", "2/1", "10/2"], "Only numbered hadiths in numerical order")
+        precondition(numberedQueue.items[1].advice.passage.text == "Ikkinchi. Imom Buxoriy rivoyati.")
+        precondition(numberedQueue.items[1].advice.shareText == "Ikkinchi. Imom Buxoriy rivoyati.\n\nManba · 2/1-hadis · PDF sahifasi: 4–5")
+        precondition(SavedAdvice(book: other, passage: report).shareText == "Rivoyat\n\nBoshqa · 1-bob. Vahiy · PDF sahifasi: 2–3")
+        let legacyRandom = try JSONDecoder().decode(AdvicePreferences.self, from: Data(#"{"order":"random"}"#.utf8))
+        precondition(legacyRandom.order == .sequential, "Old random preference must become sequential")
         var q = AdviceQueue()
         func reconcile(_ queue: inout AdviceQueue, _ time: Date, _ settings: AdvicePreferences? = nil) {
             queue.reconcile(at: time, preferences: settings ?? prefs, books: [book, other], corpora: sources, calendar: calendar)
@@ -26,8 +48,21 @@ import Foundation
         precondition(q.items.map(\.advice.passage.id) == ["p1", "p2", "p3"])
         precondition(q.items.map(\.dueAt) == [date(11, 8), date(11, 12), date(11, 16)])
         precondition(q.unread(at: date(11, 8)).count == 1)
+        precondition(q.nextRefresh(after: date(11, 8)) == date(11, 12),
+                     "Advice should sleep until a delivery, not poll every 15 seconds")
+        precondition(q.nextRefresh(after: date(11, 12)) == date(11, 12),
+                     "A delivery that became due after reconciliation must not be skipped")
+        var boundary = q
+        reconcile(&boundary, date(11, 12))
+        precondition(boundary.unread(at: date(11, 12)).count == 2)
+        precondition(boundary.nextRefresh(after: date(11, 12)) == date(11, 16),
+                     "An activated delivery must not immediately wake the task again")
+        precondition(AdviceQueue().nextRefresh(after: date(11, 8)) == nil,
+                     "No queue means no periodic work")
         reconcile(&q, date(13, 18))
         precondition(q.unread(at: date(13, 18)).count == 3 && q.pausedUntilRead)
+        precondition(q.nextRefresh(after: date(13, 18)) == nil,
+                     "A fully delivered paused queue waits for reading or settings changes")
         let IDs = q.items.map(\.id)
         q.markRead(id: IDs[1], at: date(13, 18), preferences: prefs, calendar: calendar)
         reconcile(&q, date(13, 19))
@@ -41,6 +76,8 @@ import Foundation
         precondition(!q.pausedUntilRead && q.unread(at: date(13, 19)).isEmpty)
         let future = q.items.filter { $0.readAt == nil }
         precondition(future.first?.dueAt == date(14, 8))
+        precondition(q.nextRefresh(after: date(13, 19)) == date(14, 8),
+                     "Reading the paused queue must restore the future wakeup")
         precondition(future.map(\.advice.passage.id) == ["p4", "p5", "p6"])
         let snapshot = q
         q.markRead(id: IDs[2], at: date(14, 10), preferences: prefs, calendar: calendar)
@@ -111,12 +148,18 @@ import Foundation
         let start = date(11, 8)
         let homeAdvice = SavedAdvice(book: book, passage: sources[book.id]!.passages[0])
         let oldDelivery = AdviceDelivery(advice: homeAdvice, dueAt: start, number: 1)
-        var latestDelivery = AdviceDelivery(advice: homeAdvice, dueAt: start.addingTimeInterval(10), number: 2)
-        latestDelivery.readAt = start.addingTimeInterval(20)
-        home.items = [oldDelivery, latestDelivery, AdviceDelivery(advice: homeAdvice, dueAt: start.addingTimeInterval(100), number: 3)]
-        precondition(home.latestDelivered(at: start.addingTimeInterval(30))?.id == latestDelivery.id,
-                     "Home must retain latest read advice while older advice is unread, excluding future reservations")
-        precondition(home.latestDelivered(at: start.addingTimeInterval(-1)) == nil)
-        print("PASS: queue rules and latest due advice remains visible after acknowledgement")
+        let latestDelivery = AdviceDelivery(advice: homeAdvice, dueAt: start.addingTimeInterval(10), number: 2)
+        let upcoming = AdviceDelivery(advice: homeAdvice, dueAt: start.addingTimeInterval(100), number: 3)
+        home.items = [oldDelivery, latestDelivery, upcoming]
+        let readTime = start.addingTimeInterval(30)
+        precondition(home.latestUnread(at: readTime)?.id == latestDelivery.id)
+        home.markRead(id: latestDelivery.id, at: readTime, preferences: prefs, calendar: calendar)
+        precondition(home.latestUnread(at: readTime)?.id == oldDelivery.id)
+        precondition(home.readHistory.map(\.id) == [latestDelivery.id])
+        home.markRead(id: oldDelivery.id, at: readTime.addingTimeInterval(1), preferences: prefs, calendar: calendar)
+        precondition(home.readHistory.map(\.id) == [oldDelivery.id, latestDelivery.id])
+        precondition(home.latestUnread(at: upcoming.dueAt.addingTimeInterval(-1)) == nil)
+        precondition(home.latestUnread(at: upcoming.dueAt)?.id == upcoming.id)
+        print("PASS: queue rules and unread advice before and after acknowledgement")
     }
 }

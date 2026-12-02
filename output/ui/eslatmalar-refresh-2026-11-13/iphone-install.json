@@ -1,0 +1,37 @@
+{
+  "info" : {
+    "arguments" : [
+      "devicectl",
+      "device",
+      "install",
+      "app",
+      "--device",
+      "00008150-000505D13A00C01C",
+      "/tmp/yordamchi-widgets-iphone/Build/Products/Debug-iphoneos/Qori.app",
+      "--json-output",
+      "output/ui/eslatmalar-refresh-2026-11-13/iphone-install.json"
+    ],
+    "commandType" : "devicectl.device.install.app",
+    "environment" : {
+      "TERM" : "dumb"
+    },
+    "jsonVersion" : 5,
+    "outcome" : "success",
+    "version" : "651.32"
+  },
+  "result" : {
+    "deviceIdentifier" : "664F70D9-11C3-5032-8AC2-B848CBF2DCE6",
+    "installedApplications" : [
+      {
+        "bundleID" : "uz.namozvaqti.Qori",
+        "databaseSequenceNumber" : 2928,
+        "databaseUUID" : "3666632F-010B-4045-A9B0-AF5CDB9661A6",
+        "installationURL" : "file:///private/var/containers/Bundle/Application/26F99A79-991F-4501-B26A-C2E905C97BFC/Qori.app/",
+        "launchServicesIdentifier" : "unknown",
+        "options" : {
+
+        }
+      }
+    ]
+  }
+}

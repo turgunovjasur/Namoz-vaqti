@@ -1,0 +1,20 @@
+[
+  {
+    "id": "riyozus-solihiyn",
+    "title": "Riyozus solihiyn",
+    "author": "Imom Navaviy",
+    "translator": "Anvar Ahmad",
+    "description": "Solihlar gulshani — ixlos, odob-axloq va kundalik hayotga oid oyat va hadislar to‘plami. Abu Zakariyo Yahyo ibn Sharaf Navaviy asari. Arab tilidan Anvar Ahmad tarjimasi. Toshkent, Movarounnahr, 2004.",
+    "pdf": "riyozus_solihiyn.pdf",
+    "corpus": "riyozus_solihiyn.json"
+  },
+  {
+    "id": "al-jomi-as-sahih-1",
+    "title": "Al-Jomi’ as-sahih (1-jild)",
+    "author": "Imom al-Buxoriy",
+    "translator": "Zokirjon Ismoil",
+    "description": "Arabchadan Zokirjon Ismoil tarjimasi. Toshkent, Qomuslar Bosh tahririyati, 1991. Rivoyatlar kitob tartibida, bob nomi va PDF sahifasi bilan beriladi.",
+    "pdf": "al_jomi_as_sahih_1.pdf",
+    "corpus": "al_jomi_as_sahih_1.json"
+  }
+]
