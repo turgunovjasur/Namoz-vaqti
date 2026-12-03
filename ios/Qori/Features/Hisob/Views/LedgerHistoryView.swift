@@ -1,5 +1,13 @@
 import SwiftUI
 
+struct PlannedHistoryLinkDestination: View {
+    @State private var period: LedgerFilter
+
+    init(period: LedgerFilter) { _period = State(initialValue: period) }
+
+    var body: some View { LedgerHistoryView(filter: $period, plannedOnly: true) }
+}
+
 struct LedgerHistoryView: View {
     @EnvironmentObject private var store: LedgerStore
     @Binding var filter: LedgerFilter
@@ -11,6 +19,11 @@ struct LedgerHistoryView: View {
     @State private var focusSearchOnOpen = false
     @State private var editor: LedgerEditorRoute?
 
+    init(filter: Binding<LedgerFilter>, plannedOnly: Bool = false) {
+        _filter = filter
+        _options = State(initialValue: HistoryOptions(type: plannedOnly ? .planned : .all))
+    }
+
     var body: some View {
         let periodEntries = store.historyEntries(filter: periodOnly)
         let totals = LedgerTotals(periodEntries)
@@ -21,13 +34,22 @@ struct LedgerHistoryView: View {
             if results.isEmpty {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        LedgerEmptyView(title: "Yozuv topilmadi", message: query.isEmpty
-                                        ? "Boshqa davr, kategoriya yoki yozuv turini tanlang."
-                                        : "Boshqa izoh yoki kategoriya nomini qidiring.")
-                        if !query.isEmpty { Button("Qidiruvni tozalash") { query = "" } }
+                        if query.isEmpty {
+                            LedgerEmptyView(title: "Yozuv topilmadi", message: "Boshqa davr, kategoriya yoki yozuv turini tanlang.")
+                        } else {
+                            VStack(spacing: 10) {
+                                Image(systemName: "magnifyingglass").font(.largeTitle)
+                                    .foregroundStyle(HisobStyle.green).padding(15)
+                                    .background(HisobStyle.mint, in: RoundedRectangle(cornerRadius: 16))
+                                    .accessibilityHidden(true)
+                                Text("Yozuv topilmadi").font(.title3.bold())
+                                Text("Boshqa izoh yoki kategoriya nomini qidiring.").foregroundStyle(.secondary)
+                                Button("Qidiruvni tozalash") { query = "" }.buttonStyle(.bordered)
+                            }.multilineTextAlignment(.center).padding(.vertical, 32).frame(maxWidth: .infinity)
+                        }
                     }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 } header: {
-                    summary(totals, count: 0)
+                    summary(totals, results: results)
                         .listRowInsets(EdgeInsets())
                 }
             }
@@ -44,7 +66,7 @@ struct LedgerHistoryView: View {
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 12) {
-                        if day == days.first { summary(totals, count: results.count) }
+                        if day == days.first { summary(totals, results: results) }
                         Text(LedgerEntryGroups.heading(for: day))
                             .font(.subheadline.weight(.semibold)).textCase(nil)
                             .foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
@@ -103,20 +125,17 @@ struct LedgerHistoryView: View {
             .tint(HisobStyle.green)
     }
 
-    private func summary(_ totals: LedgerTotals, count: Int) -> some View {
+    private func summary(_ totals: LedgerTotals, results: [LedgerEntry]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            LedgerPeriodSelector(filter: $filter, showsCategory: false, entryCount: count)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 0) {
-                    total(.income, totals.income).fixedSize()
-                    Spacer(minLength: 12)
-                    total(.expense, totals.expense).fixedSize()
-                }
-                VStack(alignment: .leading, spacing: 4) {
+            LedgerPeriodSelector(filter: $filter, showsCategory: false, entryCount: options.type == .planned ? nil : results.count)
+            if options.type != .planned {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Davr jami").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     total(.income, totals.income)
+                    Divider()
                     total(.expense, totals.expense)
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(12).background(HisobStyle.mint, in: RoundedRectangle(cornerRadius: AppRadius.card))
+            }
             if !activeLabel.isEmpty {
                 Button { clearFilters() } label: {
                     HStack(spacing: 5) {
@@ -126,8 +145,17 @@ struct LedgerHistoryView: View {
                         .background(HisobStyle.green.opacity(0.1), in: Capsule())
                 }.accessibilityLabel("Filtrlarni tozalash: " + activeLabel)
             }
+            if options.type == .planned {
+                let amount = LedgerMoney.text(LedgerTotals(results).planned) + " so‘m"
+                LabeledContent("\(results.count) ta reja", value: amount)
+                    .foregroundStyle(HisobStyle.ink).font(.headline).monospacedDigit().padding(12)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(results.count) ta reja").accessibilityValue(amount)
+                    .accessibilityIdentifier("hisob.plannedTotal")
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+            }
         }
-        .font(.body).textCase(nil).buttonStyle(.borderless)
+        .font(.body).foregroundStyle(HisobStyle.ink).textCase(nil).buttonStyle(.borderless)
         .accessibilityRemoveTraits(.isHeader)
     }
 
@@ -160,10 +188,12 @@ struct LedgerHistoryView: View {
 
     private func total(_ kind: LedgerKind, _ amount: Decimal) -> some View {
         HStack(spacing: 5) {
+            Image(systemName: kind == .income ? "arrow.down.circle" : "arrow.up.circle").foregroundStyle(kind == .income ? HisobStyle.green : HisobStyle.red)
             Text(kind.title).foregroundStyle(.secondary)
                 .accessibilityIdentifier("hisob.totalTitle." + kind.rawValue)
+            Spacer()
             let sign = amount == 0 ? "" : (kind == .income ? "+" : "−")
-            Text(sign + LedgerMoney.text(amount))
+            Text(sign + LedgerMoney.text(amount) + " so‘m")
                 .fontWeight(.semibold).monospacedDigit()
                 .foregroundStyle(kind == .income ? HisobStyle.green : HisobStyle.red)
                 .accessibilityLabel(LedgerMoney.text(amount) + " so‘m")
@@ -174,6 +204,15 @@ struct LedgerHistoryView: View {
 
 private enum HistoryEntryType: String, CaseIterable {
     case all = "Barchasi", ordinary = "Oddiy", planned = "Rejalashtirilgan", loan = "Qarz"
+
+    var symbol: String {
+        switch self {
+        case .all: return "square.stack"
+        case .ordinary: return "list.bullet.rectangle"
+        case .planned: return "clock"
+        case .loan: return "arrow.left.arrow.right"
+        }
+    }
 }
 
 private struct HistoryOptions {
@@ -256,7 +295,25 @@ private struct HistoryFilterSheet: View {
                                 .onChange(of: draft.start) { draft.end = max($0, draft.end) }
                             DatePicker("Tugash sanasi", selection: $draft.end, in: draft.start..., displayedComponents: .date)
                         }
-                        Divider().padding(.leading, 44)
+                    }
+                    .padding(.horizontal, 12)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Yo‘nalish").font(.headline)
+                        LedgerSegments(title: "Yo‘nalish", choices: [nil, .income, .expense], selection: $options.direction) {
+                            $0?.title ?? "Barchasi"
+                        }.frame(minHeight: 36)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Yozuv turi").font(.headline)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
+                                                 count: textSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
+                            ForEach(HistoryEntryType.allCases, id: \.self) { type in
+                                typeButton(type)
+                            }
+                        }
+                    }
+                    Group {
                         if options.type == .loan {
                             Menu {
                                 Button("Barchasi") { options.loanState = nil }
@@ -280,26 +337,8 @@ private struct HistoryFilterSheet: View {
                                 }
                             } label: { row("Kategoriya", draft.categoryID.flatMap(store.category)?.displayName ?? "Barchasi", icon: "tag") }
                         }
-                    }
-                    .padding(.horizontal, 12)
-                    .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Yo‘nalish").font(.headline)
-                        Picker("Yo‘nalish", selection: $options.direction) {
-                            Text("Barchasi").tag(nil as LedgerKind?)
-                            Text("Kirim").tag(Optional(LedgerKind.income))
-                            Text("Chiqim").tag(Optional(LedgerKind.expense))
-                        }.pickerStyle(.segmented)
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Yozuv turi").font(.headline)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
-                                                 count: textSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
-                            ForEach(HistoryEntryType.allCases, id: \.self) { type in
-                                typeButton(type)
-                            }
-                        }
-                    }
+                    }.padding(.horizontal, 12)
+                        .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
                 }.padding(AppSpacing.pageInset)
             }
             .background(Palette.paper)
@@ -336,7 +375,7 @@ private struct HistoryFilterSheet: View {
             clearIncompatibleCategory()
         }
         .presentationDragIndicator(.visible)
-        .presentationDetents(textSize.isAccessibilitySize || draft.period == .range ? [.large] : [.height(465), .large])
+        .presentationDetents(textSize.isAccessibilitySize || draft.period == .range ? [.large] : [.height(505), .large])
         .environment(\.locale, Locale(identifier: "uz_Latn_UZ"))
         .tint(HisobStyle.green)
     }
@@ -350,7 +389,8 @@ private struct HistoryFilterSheet: View {
         return Button {
             options.type = type
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: type.symbol).accessibilityHidden(true)
                 Text(type.rawValue).font(.subheadline.weight(.medium))
                 Spacer(minLength: 0)
                 if selected {
@@ -423,6 +463,8 @@ private struct HistorySearchField: UIViewRepresentable {
 struct LedgerReportView: View {
     @EnvironmentObject private var store: LedgerStore
     @State private var filter: LedgerFilter
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var showPeriod = false
 
     init(initial: LedgerFilter) {
         _filter = State(initialValue: initial)
@@ -448,35 +490,59 @@ struct LedgerReportView: View {
                 if categories.isEmpty {
                     LedgerEmptyView(title: "Tanlangan davrda xarajat topilmadi", message: "Xarajatlarni ko‘rish uchun boshqa davr yoki kategoriyani tanlang.")
                 } else {
-                    expenseChart(categories, total: total.expense)
-                    VStack(spacing: 0) {
-                        ForEach(categories) { item in
-                            if item.id != categories.first?.id { Divider() }
-                            categoryRow(item, total: total.expense)
-                        }
-                    }.padding(.horizontal, 16).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+                    let layout = textSize.isAccessibilitySize || categories.count > 3
+                        ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
+                    layout {
+                        expenseChart(categories, total: total.expense)
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(categories) { item in
+                                if item.id != categories.first?.id { Divider() }
+                                categoryRow(item, total: total.expense)
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.padding(14).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+
                 }
             }.padding(AppSpacing.pageInset)
         }.background(Palette.paper).menuHeader(filter.reportTitle)
+            .toolbar {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    ShareLink(item: reportText(total, categories: categories)) {
+                        Image(systemName: "square.and.arrow.up")
+                    }.accessibilityLabel("Hisobotni ulashish")
+                    Button { showPeriod = true } label: { Image(systemName: "slider.horizontal.3") }
+                        .accessibilityLabel("Hisobot filtrlari")
+                }
+            }
+            .sheet(isPresented: $showPeriod) {
+                LedgerFilterSheet(initial: filter, isReport: true) { filter = $0 }
+            }
             .toolbar(.visible, for: .navigationBar)
             .toolbar(.hidden, for: .tabBar)
             .tint(HisobStyle.green)
     }
+    private func reportText(_ total: LedgerTotals, categories: [LedgerCategoryTotal]) -> String {
+        let period = store.cycle(for: filter.paySelection)?.title ?? filter.title
+        var lines = [period]
+        if let id = filter.categoryID, let category = store.category(id) { lines.append(category.displayName) }
+        for (label, amount) in [("Kirim", total.income), ("Chiqim", total.expense),
+                                ("Qarzlar farqi", total.loanDifference), (filter.differenceTitle, total.difference)] {
+            lines.append(label + "  " + LedgerMoney.text(amount) + " so‘m")
+        }
+        lines += categories.map { $0.category.displayName + "  " + LedgerMoney.text($0.amount) + " so‘m" }
+        return lines.joined(separator: "\n")
+    }
     private func categoryRow(_ item: LedgerCategoryTotal, total: Decimal) -> some View {
         let fraction = NSDecimalNumber(decimal: item.amount / total).doubleValue
         let percent = fraction < 0.01 ? "<1%" : "\(Int((fraction * 100).rounded()))%"
-        return VStack(spacing: 6) {
-            HStack {
-                Circle().fill(categoryColor(item.id)).frame(width: 10, height: 10).accessibilityHidden(true)
-                Text(item.category.displayName)
-                Spacer(minLength: 10)
-                Text(LedgerMoney.text(item.amount) + " so‘m").font(.subheadline.weight(.semibold)).monospacedDigit()
+        return HStack(alignment: .top, spacing: 8) {
+            Circle().fill(categoryColor(item.id)).frame(width: 9, height: 9).padding(.top, 5)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.category.displayName).font(.subheadline.weight(.semibold))
+                Text(percent).font(.caption).foregroundStyle(.secondary)
+                Text(LedgerMoney.text(item.amount) + " so‘m").font(.footnote).monospacedDigit()
             }
-            HStack {
-                ProgressView(value: fraction).tint(categoryColor(item.id)).accessibilityHidden(true)
-                Text(percent).font(.caption).foregroundStyle(.secondary).frame(minWidth: 38, alignment: .trailing)
-            }
-        }.padding(.vertical, 12).accessibilityElement(children: .combine)
+        }.padding(.vertical, 8).accessibilityElement(children: .combine)
     }
     private func categoryColor(_ id: String) -> Color {
         // Stable category order keeps the same color when the selected month changes.
@@ -497,18 +563,16 @@ struct LedgerReportView: View {
         ZStack {
             ForEach(LedgerExpenseSlice.make(categories)) { slice in
                 Circle().trim(from: slice.start, to: slice.end)
-                    .stroke(categoryColor(slice.categoryID), style: StrokeStyle(lineWidth: 28, lineCap: .butt))
+                    .stroke(categoryColor(slice.categoryID), style: StrokeStyle(lineWidth: 18, lineCap: .butt))
                     .rotationEffect(.degrees(-90))
-                    .padding(14)
+                    .padding(9)
             }
-            VStack(spacing: 7) {
-                Text("Jami chiqim").font(.caption).foregroundStyle(.secondary)
-                Text(LedgerMoney.compact(total).label)
-                    .font(.title3.bold()).minimumScaleFactor(0.7).lineLimit(1)
-                Text(LedgerMoney.text(total) + " so‘m")
-                    .font(.footnote).monospacedDigit().foregroundStyle(HisobStyle.ink).minimumScaleFactor(0.75).lineLimit(1)
-            }.frame(width: 150)
-        }.frame(width: 220, height: 220).frame(maxWidth: .infinity)
+            VStack(spacing: 3) {
+                Text(LedgerMoney.text(total)).font(.subheadline.bold()).minimumScaleFactor(0.55)
+                    .monospacedDigit().lineLimit(1)
+                Text("so‘m").font(.caption).foregroundStyle(.secondary)
+            }.padding(.horizontal, 22)
+        }.frame(width: 130, height: 130)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Kategoriyalar bo‘yicha xarajatlar")
             .accessibilityValue(categories.map { $0.category.name + ": " + LedgerMoney.text($0.amount) + " so‘m" }.joined(separator: ", "))

@@ -86,7 +86,7 @@ struct LedgerState: Codable, Equatable {
 enum LedgerPeriodMode: String, Codable, CaseIterable {
     case calendar, salary
 
-    var title: String { self == .calendar ? "Kalendar oyi bo‘yicha" : "Oylik tushumiga qarab" }
+    var title: String { self == .calendar ? "Kalendar oyi" : "Oylikdan oylikkacha" }
     var detail: String {
         self == .calendar ? "Hisob davri har oyning 1-kunida boshlanadi." : "Davr shu oy uchun birinchi oylik tushgan kuni boshlanadi. Keyingi qismlar ham shu davrga qo‘shiladi."
     }
