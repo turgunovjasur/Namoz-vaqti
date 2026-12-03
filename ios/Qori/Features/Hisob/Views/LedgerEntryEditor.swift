@@ -13,6 +13,9 @@ struct LedgerEntryEditor: View {
     @State private var categoryID: String
     @State private var note: String
     @State private var date: Date
+    @State private var paymentDate = Date()
+    @State private var planExpense: Bool
+    @State private var chosenPayMonth: LedgerMonth?
     @State private var error: String?
     @State private var addingCategory = false
     @State private var choosingCategory = false
@@ -25,8 +28,10 @@ struct LedgerEntryEditor: View {
         self.repaymentFor = repaymentFor
         _linkedLoanID = State(initialValue: repaymentFor?.id ?? entry?.loanID)
         let initialDate = entry.flatMap { LedgerDate.date($0.day) } ?? Date()
+        _chosenPayMonth = State(initialValue: entry?.salaryMonth.flatMap { LedgerDate.date($0 + "-01") }.map { LedgerMonth($0) })
         _dueDate = State(initialValue: entry?.dueDay.flatMap(LedgerDate.date) ?? initialDate)
         self.entry = entry
+        _planExpense = State(initialValue: entry?.isPlanned == true)
         _kind = State(initialValue: entry?.kind ?? repaymentFor?.kind.opposite ?? .expense)
         _amount = State(initialValue: entry.map { LedgerMoney.text(Decimal($0.amount)) } ?? "")
         _categoryID = State(initialValue: entry?.categoryID ?? repaymentFor?.kind.opposite.loanCategoryID ?? "expense.food")
@@ -60,28 +65,28 @@ struct LedgerEntryEditor: View {
                 VStack(alignment: .leading, spacing: AppSpacing.cardGap) {
                     if fixedRepayment, let loan = linkedLoan {
                         VStack(alignment: .leading, spacing: 6) {
-                            Label(kind == .income ? "Kirim · Qarz qaytimi" : "Chiqim · Qarz qaytimi",
+                            Label(kind == .income ? "Menga qaytarilgan pul" : "Men qaytargan pul",
                                   systemImage: kind == .income ? "arrow.down.left" : "arrow.up.right")
                                 .font(.subheadline.weight(.semibold)).foregroundStyle(HisobStyle.green)
                                 .accessibilityIdentifier("hisob.repaymentDirection")
                             Text(loan.note.isEmpty ? loan.loanTitle : loan.note).font(.title2.bold())
                             if let availablePrincipal {
-                                Text((entry == nil ? "Qarz qoldig‘i: " : "Eng ko‘p qaytim: ") + LedgerMoney.text(Decimal(availablePrincipal)) + " so‘m")
+                                Text((entry == nil ? "Qarz qoldig‘i: " : "Qaytarish mumkin bo‘lgan summa: ") + LedgerMoney.text(Decimal(availablePrincipal)) + " so‘m")
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
                             .background(HisobStyle.mint, in: RoundedRectangle(cornerRadius: AppRadius.card))
-                    } else {
+                    } else if entry?.isPlanned != true {
                         Picker("Yozuv turi", selection: $kind) {
                             ForEach(LedgerKind.allCases) { Text($0.title).tag($0) }
                         }.pickerStyle(.segmented)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(fixedRepayment ? "Qaytim summasi" : "Summa").font(.subheadline).foregroundStyle(.secondary)
+                            Text(fixedRepayment ? "Qaytarilgan summa" : "Summa").font(.subheadline).foregroundStyle(.secondary)
                             Spacer()
                             if let availablePrincipal {
-                                Button("Hammasi") { amount = LedgerMoney.text(Decimal(availablePrincipal)) }
+                                Button("To‘liq summa") { amount = LedgerMoney.text(Decimal(availablePrincipal)) }
                                     .font(.subheadline.weight(.semibold)).frame(minHeight: AppControl.minimumHeight)
                                     .accessibilityLabel("Qolgan summani to‘liq kiritish")
                                     .accessibilityIdentifier("hisob.fullRepayment")
@@ -112,7 +117,7 @@ struct LedgerEntryEditor: View {
                             Divider()
                         }
                         if !convertibleLoans.isEmpty {
-                            Picker("Qarzga bog‘lash", selection: $linkedLoanID) {
+                            Picker("Qaysi qarz uchun?", selection: $linkedLoanID) {
                                 Text("Yangi qarz").tag(nil as UUID?)
                                 ForEach(convertibleLoans) { loan in
                                     Text((loan.note.isEmpty ? loan.loanTitle : loan.note) + " · " + LedgerMoney.text(Decimal(store.remaining(loan))))
@@ -141,52 +146,85 @@ struct LedgerEntryEditor: View {
                                 .simultaneousGesture(TapGesture().onEnded { focusedField = .note })
                             Divider()
                         }
-                        LedgerDateRow(title: "Sana", symbol: "calendar", date: $date,
+                        if entry == nil && kind == .expense && !isLoan && !fixedRepayment {
+                            Toggle("Rejalashtirish", isOn: $planExpense)
+                                .frame(minHeight: AppControl.minimumHeight)
+                                .accessibilityIdentifier("hisob.plan")
+                            Divider()
+                        }
+                        LedgerDateRow(title: planExpense ? "Rejadagi sana" : "Sana", symbol: "calendar", date: $date,
                                       minimum: linkedLoan.flatMap { LedgerDate.date($0.day) } ?? LedgerDate.date("1900-01-01")!,
                                       dismissKeyboard: dismissKeyboard)
+                        if store.periodMode == .salary && categoryID == LedgerCategory.salaryID {
+                            Divider()
+                            payMonthRow
+                        }
                         if isLoan && linkedLoanID == nil {
                             Divider()
                             LedgerDateRow(title: "Qaytarish sanasi", symbol: "calendar.badge.clock", date: $dueDate,
                                           minimum: date, dismissKeyboard: dismissKeyboard)
-                            Text("Shu kuni qarz qoldig‘i haqida eslatiladi.").font(.caption).foregroundStyle(.secondary)
+                            Text("Eslatmalar yoqilgan bo‘lsa, shu kuni qolgan qarz haqida xabar olasiz.").font(.caption).foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 10)
                         }
-                        if !isLoan { Divider(); addCategoryButton }
                     }.padding(.horizontal, 16).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
                     if let availablePrincipal, let paid = try? LedgerMoney.parse(amount) {
                         let left = availablePrincipal - paid
-                        let preview = left < 0 ? "Summa qarz qoldig‘idan oshdi." : left == 0 ? "Saqlanganda qarz yopiladi." : "Qoladi: " + LedgerMoney.text(Decimal(left)) + " so‘m"
+                        let preview = left < 0 ? "To‘lov qolgan qarzdan ko‘p." : left == 0 ? "Bu to‘lov bilan qarz to‘liq qaytariladi." : "To‘lovdan keyingi qarz: " + LedgerMoney.text(Decimal(left)) + " so‘m"
                         Label(preview, systemImage: left < 0 ? "exclamationmark.circle" : left == 0 ? "checkmark.circle" : "arrow.turn.down.right")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(left < 0 ? HisobStyle.red : HisobStyle.green)
                             .accessibilityElement(children: .combine).accessibilityIdentifier("hisob.repaymentPreview")
                     }
+                    if let entry, entry.isPlanned {
+                        DatePicker("To‘langan sana", selection: $paymentDate, in: ...Date(), displayedComponents: .date)
+                            .environment(\.locale, Locale(identifier: "uz_Latn_UZ"))
+                            .padding(16).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+                        Button("To‘landi") {
+                            if store.confirmPlanned(entry.id, amount: amount, date: paymentDate, categoryID: categoryID, note: note) {
+                                dismiss()
+                            } else { error = store.error }
+                        }.buttonStyle(AppPrimaryButtonStyle()).disabled(!canSave)
+                            .accessibilityIdentifier("hisob.confirmPlanned")
+                    }
                     if entry != nil {
                         Button(role: .destructive) { dismissKeyboard(); confirmDelete = true } label: {
-                            Label("Yozuvni o‘chirish", systemImage: "trash").frame(maxWidth: .infinity).padding(.vertical, 12)
+                            Label(entry?.isPlanned == true ? "Rejani o‘chirish" : "Yozuvni o‘chirish", systemImage: "trash").frame(maxWidth: .infinity).padding(.vertical, 12)
                         }
                     }
                 }.padding(AppSpacing.pageInset)
             }.accessibilityIdentifier("hisob.entryScroll").scrollDismissesKeyboard(.interactively).background(Palette.paper)
             .keyboardDismissBar(visible: focusedField != nil, identifier: "hisob.dismissKeyboard", dismiss: dismissKeyboard)
             .navigationDestination(isPresented: $choosingCategory) {
-                List(selectableCategories) { category in
+                List {
+                    ForEach(selectableCategories.filter { entry?.isPlanned != true || !$0.isLoan }) { category in
+                        Button {
+                            categoryID = category.id
+                            choosingCategory = false
+                        } label: {
+                            HStack {
+                                Label(category.displayName, systemImage: category.symbol)
+                                Spacer()
+                                if category.id == categoryID { Image(systemName: "checkmark").foregroundStyle(HisobStyle.green) }
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                            .accessibilityLabel(category.displayName)
+                            .accessibilityAddTraits(category.id == categoryID ? .isSelected : [])
+                            .listRowBackground(Palette.card)
+                    }
                     Button {
-                        categoryID = category.id
-                        choosingCategory = false
+                        addingCategory = true
                     } label: {
-                        HStack {
-                            Label(category.displayName, systemImage: category.symbol)
-                            Spacer()
-                            if category.id == categoryID { Image(systemName: "checkmark").foregroundStyle(HisobStyle.green) }
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                        .accessibilityLabel(category.displayName)
-                        .accessibilityAddTraits(category.id == categoryID ? .isSelected : [])
-                        .listRowBackground(Palette.card)
+                        Label("Kategoriya qo‘shish", systemImage: "plus.circle")
+                    }.foregroundStyle(HisobStyle.green).listRowBackground(Palette.card)
                 }.groupedPageSpacing().scrollContentBackground(.hidden).background(Palette.paper)
                     .menuHeader("Kategoriya")
+                    .sheet(isPresented: $addingCategory) {
+                        LedgerAddCategoryView(kind: kind) { id in
+                            categoryID = id
+                            choosingCategory = false
+                        }
+                    }
             }
-            .formHeader(repaymentFor != nil ? "Qaytim kiritish" : entry == nil ? "Yangi yozuv" : "Yozuvni tahrirlash")
+            .formHeader(entry?.isPlanned == true ? "Chiqim rejasi" : repaymentFor != nil ? "Qarz to‘lovini kiritish" : entry == nil ? "Yangi yozuv" : "Yozuvni tahrirlash")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { FormToolbarButton("Yopish") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -202,9 +240,12 @@ struct LedgerEntryEditor: View {
             .onChange(of: date) { value in
                 if LedgerDate.key(dueDate) < LedgerDate.key(value) { dueDate = value }
             }
-            .onChange(of: categoryID) { _ in if !isLoan { linkedLoanID = nil } }
+            .onChange(of: categoryID) { _ in
+                if !isLoan { linkedLoanID = nil } else { planExpense = false }
+            }
             .onChange(of: kind) { value in
                 dismissKeyboard()
+                if value == .income { planExpense = false }
                 let wasLoan = categoryID == value.opposite.loanCategoryID
                 linkedLoanID = nil
                 categoryID = wasLoan ? value.loanCategoryID : store.defaultCategory(value)?.id ?? ""
@@ -214,14 +255,11 @@ struct LedgerEntryEditor: View {
                     categoryID = store.defaultCategory(kind)?.id ?? ""
                 }
             }
-            .sheet(isPresented: $addingCategory) {
-                LedgerAddCategoryView(kind: kind) { categoryID = $0 }
-            }
             .confirmationDialog("Yozuv o‘chirilsinmi?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("O‘chirish", role: .destructive) {
                     if let entry, store.deleteEntry(entry.id) { dismiss() } else { error = store.error }
                 }
-            } message: { Text("O‘chirgandan keyin 10 soniya ichida qaytarish mumkin.") }
+            } message: { Text("O‘chirilgan yozuvni 10 soniya ichida tiklashingiz mumkin.") }
             .ledgerAlert($error).tint(HisobStyle.green)
         }
     }
@@ -230,14 +268,27 @@ struct LedgerEntryEditor: View {
         InputKeyboard.dismiss()
     }
 
-    private var addCategoryButton: some View {
+    private var payMonth: LedgerMonth { chosenPayMonth ?? LedgerMonth(date) }
+
+    private var payMonthRow: some View {
+        HStack {
+            Text("Qaysi oy uchun?")
+            Spacer()
+            payMonthArrow(-1)
+            Text(payMonth.title).font(.subheadline.weight(.medium))
+            payMonthArrow(1)
+        }
+    }
+
+    private func payMonthArrow(_ step: Int) -> some View {
         Button {
             dismissKeyboard()
-            addingCategory = true
+            chosenPayMonth = payMonth.shifted(by: step)
         } label: {
-            Label("Kategoriya qo‘shish", systemImage: "plus.circle")
-                .frame(maxWidth: .infinity, minHeight: AppControl.minimumHeight, alignment: .leading)
+            Image(systemName: step < 0 ? "chevron.left" : "chevron.right").appIconTarget()
         }
+        .accessibilityLabel(step < 0 ? "Oldingi oylik oyi" : "Keyingi oylik oyi")
+        .disabled(payMonth.shifted(by: step) == payMonth)
     }
 
     private var canSave: Bool {
@@ -247,7 +298,9 @@ struct LedgerEntryEditor: View {
     }
     private func save() {
         if store.saveEntry(id: entry?.id, kind: kind, amount: amount, categoryID: categoryID, note: note, date: date,
-                           dueDate: isLoan && linkedLoanID == nil ? dueDate : nil, loanID: linkedLoanID) {
+                           dueDate: isLoan && linkedLoanID == nil ? dueDate : nil, loanID: linkedLoanID,
+                           salaryMonth: categoryID == LedgerCategory.salaryID && store.periodMode == .salary ? payMonth.key : nil,
+                           isPlanned: planExpense) {
             dismiss()
         } else { error = store.error }
     }
@@ -373,6 +426,7 @@ struct LedgerSettingsView: View {
     @EnvironmentObject private var store: LedgerStore
     @Environment(\.dismiss) private var dismiss
     @State private var opening = ""
+    @State private var periodMode = LedgerPeriodMode.calendar
     @FocusState private var openingFocused: Bool
     @State private var error: String?
     @State private var loaded = false
@@ -381,6 +435,25 @@ struct LedgerSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Hisob davri") {
+                    ForEach(LedgerPeriodMode.allCases, id: \.self) { mode in
+                        Button {
+                            openingFocused = false
+                            periodMode = mode
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(mode.title)
+                                    Text(mode.detail).font(.footnote).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if periodMode == mode { Image(systemName: "checkmark").foregroundStyle(HisobStyle.green) }
+                            }.frame(minHeight: AppControl.minimumHeight).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                            .accessibilityAddTraits(periodMode == mode ? .isSelected : [])
+                            .accessibilityIdentifier("hisob.period." + mode.rawValue)
+                    }
+                }.listRowBackground(Palette.card)
                 Section {
                     HStack {
                         Text("Summa")
@@ -393,7 +466,7 @@ struct LedgerSettingsView: View {
                     .simultaneousGesture(TapGesture().onEnded { openingFocused = true })
                 } header: { Text("Boshlang‘ich qoldiq") }
                   footer: {
-                      Text("Hisob yuritishni boshlagan kundagi pulingiz. Manfiy summa uchun oldiga minus qo‘ying.")
+                      Text("Hisobni boshlagan kuningizda qancha pul bor edi? Qoldiq manfiy bo‘lsa, summa oldiga minus qo‘ying.")
                   }
                   .listRowBackground(Palette.card)
                 LedgerCategorySection(kind: kind, title: "Kategoriyalar") {
@@ -416,7 +489,7 @@ struct LedgerSettingsView: View {
                     ToolbarItem(placement: .cancellationAction) { FormToolbarButton("Yopish") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         FormToolbarButton("Saqlash") {
-                            if store.setOpeningBalance(opening.isEmpty ? "0" : opening) { dismiss() }
+                            if store.setOpeningBalance(opening.isEmpty ? "0" : opening, periodMode: periodMode) { dismiss() }
                             else { error = store.error }
                         }.bold().disabled(!loaded || !store.isAvailable)
                     }
@@ -425,6 +498,7 @@ struct LedgerSettingsView: View {
                 .onAppear {
                     if !loaded {
                         let balance = store.state.openingBalance
+                        periodMode = store.periodMode
                         opening = balance == 0 ? "" : LedgerMoney.text(Decimal(balance))
                         loaded = true
                     }
@@ -456,7 +530,7 @@ private struct LedgerCategorySection<Controls: View>: View {
                         Button {
                             if !store.setDefaultCategory(category.id) { error = store.error }
                         } label: { Label("Asosiy qilish", systemImage: "star") }
-                        if !category.isFallback {
+                        if !category.isFallback && !(store.periodMode == .salary && category.id == LedgerCategory.salaryID) {
                             let archives = store.categoryHasHistory(category.id)
                             Button(role: archives ? nil : .destructive) { deleting = category } label: {
                                 Label(archives ? "Arxivlash" : "O‘chirish", systemImage: archives ? "archivebox" : "trash")
@@ -478,7 +552,7 @@ private struct LedgerCategorySection<Controls: View>: View {
         } header: {
             Text(title)
         } footer: {
-            Text("Yangi yozuvda asosiy kategoriya tanlanadi.")
+            Text("Yangi yozuv ochilganda asosiy kategoriya avtomatik tanlanadi.")
         }
         .listRowBackground(Palette.card)
         .confirmationDialog(categoryActionTitle,
@@ -603,12 +677,13 @@ private struct LedgerLoanDetail: View {
                 List {
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
-                            LedgerLoanStatus(remaining: remaining)
+                            LedgerLoanStatus(state: .init(amount: loan.amount, remaining: remaining))
                             Text(loan.note.isEmpty ? loan.loanTitle : loan.note).font(.title2.bold())
-                            Text(loan.kind == .expense ? "Menga qaytariladigan qoldiq" : "Men qaytaradigan qoldiq")
+                            Text(remaining == 0 ? loan.loanTitle : (loan.kind == .expense ? "Menga qaytarilishi qolgan summa" : "Qaytarishim qolgan summa"))
                                 .font(.subheadline).foregroundStyle(.secondary)
-                            Text(LedgerMoney.text(Decimal(remaining)) + " so‘m")
+                            Text(LedgerMoney.text(Decimal(remaining == 0 ? loan.amount : remaining)) + " so‘m")
                                 .font(.title.bold()).monospacedDigit().foregroundStyle(HisobStyle.ink)
+                                .accessibilityIdentifier("hisob.loanSummaryAmount")
                         }.padding(.vertical, 6)
                     }.listRowBackground(HisobStyle.mint)
                     Section {
@@ -620,7 +695,7 @@ private struct LedgerLoanDetail: View {
                         if let due = loan.dueDay { LabeledContent("Qaytarish sanasi", value: LedgerDate.label(due)) }
                     }.listRowBackground(Palette.card)
                     if !payments.isEmpty {
-                        Section("Qaytimlar") {
+                        Section("Qarz bo‘yicha to‘lovlar") {
                             ForEach(payments) { payment in
                                 Button { editing = .init(entry: payment) } label: {
                                     LabeledContent(LedgerDate.label(payment.day), value: LedgerMoney.text(Decimal(payment.amount)) + " so‘m")
@@ -632,15 +707,15 @@ private struct LedgerLoanDetail: View {
                     .safeAreaInset(edge: .bottom) {
                         if remaining > 0 {
                             Button { paying = true } label: {
-                                Label("Qaytim kiritish", systemImage: "arrow.left.arrow.right")
+                                Label("Qarz to‘lovini kiritish", systemImage: "arrow.left.arrow.right")
                             }.buttonStyle(AppPrimaryButtonStyle()).accessibilityIdentifier("hisob.repay")
                                 .padding(.horizontal, 20).padding(.vertical, 8).background(Palette.paper)
                         }
                     }
-                    .menuHeader("Qarz")
+                    .formHeader("Qarz")
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Yopish") { dismiss() } }
-                        ToolbarItem(placement: .confirmationAction) { Button("Tahrirlash") { editing = .init(entry: loan) } }
+                        ToolbarItem(placement: .cancellationAction) { FormToolbarButton("Yopish") { dismiss() } }
+                        ToolbarItem(placement: .confirmationAction) { FormToolbarButton("Tahrirlash") { editing = .init(entry: loan) } }
                     }
                     .sheet(isPresented: $paying) { LedgerEntryEditor(entry: nil, repaymentFor: loan) }
                     .sheet(item: $editing) { LedgerEntryEditor(entry: $0.entry) }

@@ -166,7 +166,7 @@ struct DashboardWidgetContent: View {
                     Spacer(minLength: 0)
                     Image(systemName: "plus").font(.system(size: 32, weight: .medium))
                         .frame(width: 52, height: 52).background(green.opacity(0.10), in: Circle())
-                    Text("Hisob qo‘shish").font(.system(size: 17, weight: .semibold)).multilineTextAlignment(.center)
+                    Text("Yozuv qo‘shish").font(.system(size: 17, weight: .semibold)).multilineTextAlignment(.center)
                     Spacer(minLength: 0)
                 }.frame(maxWidth: .infinity)
             } else {
@@ -174,13 +174,13 @@ struct DashboardWidgetContent: View {
                     Spacer(minLength: 0)
                     HStack(spacing: 14) {
                         Image(systemName: "plus").font(.system(size: 28, weight: .medium))
-                        Text("Hisob qo‘shish").font(.system(size: 20, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text("Yozuv qo‘shish").font(.system(size: 20, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                     }.frame(maxWidth: .infinity).padding(.vertical, 18)
                         .background(green.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
                     Spacer(minLength: 0)
                 }
             }
-        }.foregroundStyle(green).accessibilityLabel("Hisob qo‘shish")
+        }.foregroundStyle(green).accessibilityLabel("Yozuv qo‘shish")
     }
     @ViewBuilder private var reminders: some View {
         let items = entry.dashboard.elapsedReminders(at: entry.date)

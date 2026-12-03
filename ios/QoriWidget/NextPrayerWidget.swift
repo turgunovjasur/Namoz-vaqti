@@ -85,14 +85,14 @@ struct ModuleWidget: Widget {
         StaticConfiguration(kind: WidgetCatalog.kind(for: module), provider: Provider(module: module)) { entry in
             DashboardWidgetView(entry: entry)
         }
-        .configurationDisplayName(module == .hisob ? "Hisob qo‘shish" : module.title)
+        .configurationDisplayName(module == .hisob ? "Yozuv qo‘shish" : module.title)
         .description(description)
         .supportedFamilies(WidgetCatalog.sizes(for: module).map(\.family))
     }
     private var description: String {
         switch module {
         case .namoz: return "Keyingi namoz, qolgan vaqt va bugungi jadval."
-        case .hisob: return "Summalarni ko‘rsatmasdan yangi hisob yozuvini qo‘shish."
+        case .hisob: return "Kirim yoki chiqim yozish uchun Hisobni ochadi."
         case .eslatmalar: return "Vaqti o‘tgan so‘nggi eslatmalarni o‘qing."
         case .nasihat: return "O‘qilmagan nasihatlar soni va so‘nggi parchalar."
         case .qori: return ""

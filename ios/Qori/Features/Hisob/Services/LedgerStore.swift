@@ -7,8 +7,13 @@ final class LedgerStore: ObservableObject {
     @Published private(set) var isAvailable = true
     @Published var error: String?
     @Published private(set) var undoDeadline: Date?
-    private var deletedEntry: LedgerEntry?
+    private var deletedEntry: (entry: LedgerEntry, offset: Int)?
     private(set) var repaid: [UUID: Int64] = [:]
+    private(set) var payCycles: [LedgerPayCycle] = []
+    var periodMode: LedgerPeriodMode { state.periodMode ?? .calendar }
+    var defaultFilter: LedgerFilter {
+        LedgerFilter(paySelection: periodMode == .salary ? .current : nil)
+    }
     private let file: URL
     private let clock: () -> Date
 
@@ -22,11 +27,12 @@ final class LedgerStore: ObservableObject {
             if FileManager.default.fileExists(atPath: file.path) {
                 var loaded = try JSONDecoder().decode(LedgerState.self, from: Data(contentsOf: file))
                 try Self.validate(loaded)
-                loaded.version = 2
+                loaded.version = max(loaded.version, 2)
                 for category in LedgerCategory.loanCategories where !loaded.categories.contains(where: { $0.id == category.id }) {
                     loaded.categories.append(category)
                 }
                 repaid = try Self.repayments(in: loaded.entries)
+                payCycles = Self.cycles(in: loaded.entries)
                 state = loaded
             }
         } catch {
@@ -36,12 +42,16 @@ final class LedgerStore: ObservableObject {
     }
 
     private static func validate(_ state: LedgerState) throws {
-        guard (1...2).contains(state.version), abs(Decimal(state.openingBalance)) <= Decimal(LedgerMoney.maximum),
+        guard (1...3).contains(state.version), abs(Decimal(state.openingBalance)) <= Decimal(LedgerMoney.maximum),
               Set(state.entries.map(\.id)).count == state.entries.count,
               Set(state.categories.map(\.id)).count == state.categories.count,
               state.categories.allSatisfy({ !$0.id.isEmpty && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { throw LedgerError.unavailable }
         for entry in state.entries {
+            if let month = entry.salaryMonth {
+                guard entry.payMonth != nil, LedgerDate.date(month + "-01") != nil else { throw LedgerError.unavailable }
+            }
             guard entry.amount > 0, entry.amount <= LedgerMoney.maximum,
+                  !entry.isPlanned || (entry.kind == .expense && !entry.isLoan),
                   LedgerDate.date(entry.day) != nil, entry.note.count <= 300,
                   state.categories.contains(where: { $0.id == entry.categoryID && $0.kind == entry.kind }) else { throw LedgerError.unavailable }
         }
@@ -73,10 +83,6 @@ final class LedgerStore: ObservableObject {
         }
         return paid
     }
-    var openLoans: [LedgerEntry] {
-        state.entries.filter { $0.dueDay != nil && remaining($0) > 0 }
-    }
-
     func remaining(_ loan: LedgerEntry) -> Int64 { loan.amount - repaid[loan.id, default: 0] }
     func loan(for entry: LedgerEntry) -> LedgerEntry? {
         guard entry.isLoan else { return nil }
@@ -94,7 +100,96 @@ final class LedgerStore: ObservableObject {
         try data.write(to: file, options: .atomic)
         #endif
         repaid = nextRepaid
+        payCycles = Self.cycles(in: next.entries)
         state = next
+    }
+
+    private static func cycles(in entries: [LedgerEntry]) -> [LedgerPayCycle] {
+        var starts: [String: LedgerPosition] = [:]
+        var firstOffset: [String: Int] = [:]
+        for (offset, entry) in entries.enumerated() {
+            if !entry.isPlanned && firstOffset[entry.day] == nil { firstOffset[entry.day] = offset }
+            if let month = entry.payMonth {
+                let position = LedgerPosition(day: entry.day, offset: offset)
+                starts[month] = min(starts[month] ?? position, position)
+            }
+        }
+        let ordered = starts.sorted { ($0.value.day, $0.key) < ($1.value.day, $1.key) }
+        var cycles: [LedgerPayCycle] = []
+        var nextStart: LedgerPosition?
+        for (month, start) in ordered.reversed() {
+            let lastDay = nextStart.flatMap { next -> Date? in
+                guard let payday = LedgerDate.date(next.day) else { return nil }
+                if start.day == next.day || firstOffset[next.day] != next.offset { return payday }
+                return LedgerDate.calendar.date(byAdding: .day, value: -1, to: payday)
+            }
+            // A backfilled salary for an earlier month cannot reopen it after the later one starts.
+            let boundary = min(start, nextStart ?? start)
+            cycles.append(LedgerPayCycle(id: month, start: boundary, nextStart: nextStart, lastDay: lastDay))
+            nextStart = boundary
+        }
+        return cycles.reversed()
+    }
+
+    func cycle(for selection: LedgerPaySelection?) -> LedgerPayCycle? {
+        switch selection {
+        case .current:
+            let today = LedgerDate.key(clock())
+            return payCycles.last { $0.firstDay <= today }
+        case .month(let id): return payCycles.first { $0.id == id }
+        case nil: return nil
+        }
+    }
+
+    func adjacentSalaryOverviewMonth(from filter: LedgerFilter, step: Int) -> LedgerFilter? {
+        let currentCycle = cycle(for: .current)
+        let currentMonth = currentCycle?.id ?? LedgerMonth(clock()).key
+        let selectedMonth = filter.paySelection == .current ? currentMonth
+            : cycle(for: filter.paySelection)?.id ?? LedgerMonth(filter.start).key
+
+        var months = Set(payCycles.map(\.id))
+        for entry in state.entries where entry.payMonth == nil {
+            months.insert(String(entry.day.prefix(7)))
+        }
+        // Keep the starting overview reachable even before the first salary arrives.
+        months.insert(currentMonth)
+        let adjacent = step < 0 ? months.filter { $0 < selectedMonth }.max()
+                                : months.filter { $0 > selectedMonth }.min()
+        guard let adjacent, let start = LedgerDate.date(adjacent + "-01") else { return nil }
+        var target = filter
+        target.start = start
+        target.paySelection = nil
+        if adjacent == currentMonth {
+            target.paySelection = .current
+        } else if payCycles.contains(where: { $0.id == adjacent }) {
+            target.paySelection = .month(adjacent)
+        }
+        return target
+    }
+
+    func closingBalance(for filter: LedgerFilter) -> (date: Date, totals: LedgerTotals, amount: Decimal) {
+        let cycle = cycle(for: filter.paySelection)
+        let date: Date
+        if let cycle {
+            date = cycle.lastDay ?? max(clock(), LedgerDate.date(cycle.firstDay)!)
+        } else {
+            date = filter.paySelection == nil ? filter.days.upperBound : clock()
+        }
+
+        let totals: LedgerTotals
+        if let cycle, let next = cycle.nextStart {
+            let sharedMonths = Set(payCycles.filter { $0.firstDay == cycle.firstDay }.map(\.id))
+            totals = LedgerTotals(state.entries.enumerated().compactMap { offset, entry in
+                if cycle.firstDay == next.day, entry.day == next.day,
+                   let month = entry.payMonth, sharedMonths.contains(month) {
+                    return month <= cycle.id ? entry : nil
+                }
+                return LedgerPosition(day: entry.day, offset: offset) < next ? entry : nil
+            })
+        } else {
+            totals = self.totals(through: date)
+        }
+        return (date, totals, Decimal(state.openingBalance) + totals.difference)
     }
     private func perform(_ action: () throws -> Void) -> Bool {
         do {
@@ -116,7 +211,7 @@ final class LedgerStore: ObservableObject {
     }
     func categoryUsageCount(_ id: String) -> Int { state.entries.lazy.filter { $0.categoryID == id }.count }
     func categoryHasHistory(_ id: String) -> Bool {
-        state.entries.contains { $0.categoryID == id } || (deletedEntry?.categoryID == id && (undoDeadline.map { clock() < $0 } ?? false))
+        state.entries.contains { $0.categoryID == id } || (deletedEntry?.entry.categoryID == id && (undoDeadline.map { clock() < $0 } ?? false))
     }
     @discardableResult
     func setDefaultCategory(_ id: String) -> Bool {
@@ -135,7 +230,8 @@ final class LedgerStore: ObservableObject {
     func deleteCategory(_ id: String) -> Bool {
         perform {
             guard let category = category(id), !category.isArchived else { throw LedgerError.invalidCategory }
-            guard !category.isFallback && !category.isLoan else { throw LedgerError.protectedCategory }
+            guard !category.isFallback && !category.isLoan && !(periodMode == .salary && id == LedgerCategory.salaryID)
+            else { throw LedgerError.protectedCategory }
             var next = state
             if categoryHasHistory(id) {
                 next.categories[next.categories.firstIndex { $0.id == id }!].isArchived = true
@@ -167,35 +263,43 @@ final class LedgerStore: ObservableObject {
     func historyEntries(filter: LedgerFilter, kind: LedgerKind? = nil, query: String = "", newestFirst: Bool = true) -> [LedgerEntry] {
         entries(filter: filter, kind: kind, query: query, newestFirst: newestFirst).filter { $0.loanID == nil }
     }
-    func openLoanEntries(filter: LedgerFilter, kind: LedgerKind?, query: String) -> [LedgerEntry] {
-        let days = filter.days
-        let lower = LedgerDate.key(days.lowerBound), upper = LedgerDate.key(days.upperBound)
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return openLoans.filter { loan in
-            guard let due = loan.dueDay, lower <= due, due <= upper else { return false }
-            return (kind == nil || loan.kind == kind) &&
-                (text.isEmpty || loan.note.localizedCaseInsensitiveContains(text) ||
-                 loan.loanTitle.localizedCaseInsensitiveContains(text))
-        }.sorted { $0.createdAt < $1.createdAt }
-    }
-
     func entries(filter: LedgerFilter, kind: LedgerKind? = nil, query: String = "", newestFirst: Bool = true) -> [LedgerEntry] {
+        if let selection = filter.paySelection {
+            guard let cycle = cycle(for: selection) else {
+                guard selection == .current else { return [] }
+                return entries(kind: kind, categoryID: filter.categoryID, query: query, newestFirst: newestFirst,
+                               matching: { _, entry in entry.isPlanned && (self.payCycles.first.map { entry.day < $0.firstDay } ?? true) })
+            }
+            let asOf = max(cycle.firstDay, LedgerDate.key(clock()), cycle.lastDay.map(LedgerDate.key) ?? cycle.firstDay)
+            return entries(kind: kind, categoryID: filter.categoryID, query: query, newestFirst: newestFirst,
+                           matching: { offset, entry in
+                if let month = entry.payMonth { return month == cycle.id }
+                if entry.isPlanned {
+                    let withinEnd = cycle.nextStart.map { entry.day < $0.day } ?? true
+                    return withinEnd && (selection == .current || entry.day >= cycle.firstDay)
+                }
+                guard entry.day <= asOf else { return false }
+                let position = LedgerPosition(day: entry.day, offset: offset)
+                return position >= cycle.start && (cycle.nextStart.map { position < $0 } ?? true)
+            })
+        }
         let days = filter.days
         return entries(kind: kind, categoryID: filter.categoryID, query: query,
                        from: days.lowerBound, through: days.upperBound, newestFirst: newestFirst)
     }
     func entries(month: LedgerMonth? = nil, kind: LedgerKind? = nil, categoryID: String? = nil,
-                 query: String = "", from: Date? = nil, through: Date? = nil, newestFirst: Bool = true) -> [LedgerEntry] {
+                 query: String = "", from: Date? = nil, through: Date? = nil, newestFirst: Bool = true,
+                 matching: (Int, LedgerEntry) -> Bool = { _, _ in true }) -> [LedgerEntry] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = from.map(LedgerDate.key), upper = through.map(LedgerDate.key)
         let monthPrefix = month.map { $0.key + "-" }
-        let matches = state.entries.filter { entry in
-            (monthPrefix.map { entry.day.hasPrefix($0) } ?? true) && (kind == nil || entry.kind == kind) &&
+        let matches = state.entries.enumerated().filter { offset, entry in
+            matching(offset, entry) && (monthPrefix.map { entry.day.hasPrefix($0) } ?? true) && (kind == nil || entry.kind == kind) &&
             (categoryID == nil || entry.categoryID == categoryID) &&
             (lower.map { entry.day >= $0 } ?? true) && (upper.map { entry.day <= $0 } ?? true) &&
             (query.isEmpty || entry.note.localizedCaseInsensitiveContains(query) ||
              category(entry.categoryID)?.name.localizedCaseInsensitiveContains(query) == true)
-        }
+        }.map(\.element)
         guard newestFirst else { return matches }
         return matches.sorted {
             if $0.day != $1.day { return $0.day > $1.day }
@@ -208,7 +312,7 @@ final class LedgerStore: ObservableObject {
     }
     func expenseCategories(entries: [LedgerEntry]) -> [LedgerCategoryTotal] {
         var amounts: [String: Decimal] = [:]
-        for entry in entries where entry.kind == .expense && !entry.isLoan {
+        for entry in entries where entry.kind == .expense && !entry.isLoan && !entry.isPlanned {
             amounts[entry.categoryID, default: 0] += Decimal(entry.amount)
         }
         return categories(.expense, includeArchived: true).compactMap { category -> LedgerCategoryTotal? in
@@ -217,12 +321,21 @@ final class LedgerStore: ObservableObject {
         }.sorted { $0.amount == $1.amount ? $0.category.name < $1.category.name : $0.amount > $1.amount }
     }
     @discardableResult
-    func setOpeningBalance(_ amount: String) -> Bool {
+    func setOpeningBalance(_ amount: String, periodMode newMode: LedgerPeriodMode? = nil) -> Bool {
         perform {
             let value = try LedgerMoney.parse(amount, signed: true)
-            guard value != state.openingBalance else { return }
+            let mode = newMode ?? periodMode
+            guard value != state.openingBalance || mode != periodMode else { return }
             var next = state
             next.openingBalance = value
+            next.periodMode = mode
+            if mode == .salary {
+                if let i = next.categories.firstIndex(where: { $0.id == LedgerCategory.salaryID }) {
+                    next.categories[i].isArchived = false
+                } else if let salary = LedgerCategory.defaults.first(where: { $0.id == LedgerCategory.salaryID }) {
+                    next.categories.append(salary)
+                }
+            }
             try commit(next)
         }
     }
@@ -240,34 +353,68 @@ final class LedgerStore: ObservableObject {
             try commit(next)
         }
     }
+    private func validatedNote(_ note: String, categoryID: String, kind: LedgerKind, entryID id: UUID?) throws -> String {
+        guard let category = category(categoryID), category.kind == kind else { throw LedgerError.invalidCategory }
+        if category.isArchived {
+            guard let id, state.entries.contains(where: { $0.id == id && $0.categoryID == categoryID && $0.kind == kind }) else {
+                throw LedgerError.invalidCategory
+            }
+        }
+        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard note.count <= 300 else { throw LedgerError.invalidNote }
+        return note
+    }
+
     @discardableResult
     func saveEntry(id: UUID? = nil, kind: LedgerKind, amount: String, categoryID: String, note: String, date: Date,
-                   dueDate: Date? = nil, loanID: UUID? = nil) -> Bool {
+                   dueDate: Date? = nil, loanID: UUID? = nil, salaryMonth: String? = nil,
+                   isPlanned: Bool = false) -> Bool {
         perform {
             let value = try LedgerMoney.parse(amount)
-            guard let category = category(categoryID), category.kind == kind else { throw LedgerError.invalidCategory }
-            if category.isArchived {
-                guard let id, state.entries.contains(where: { $0.id == id && $0.categoryID == categoryID && $0.kind == kind }) else {
-                    throw LedgerError.invalidCategory
-                }
-            }
-            let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard note.count <= 300 else { throw LedgerError.invalidNote }
+            let note = try validatedNote(note, categoryID: categoryID, kind: kind, entryID: id)
+            guard !isPlanned || (kind == .expense && categoryID != kind.loanCategoryID) else { throw LedgerError.invalidCategory }
             let day = LedgerDate.key(date)
             guard LedgerDate.date(day) != nil else { throw LedgerError.invalidDate }
+            if let salaryMonth {
+                guard categoryID == LedgerCategory.salaryID, LedgerDate.date(salaryMonth + "-01") != nil
+                else { throw LedgerError.invalidDate }
+            }
             var next = state
+            if isPlanned { next.version = 3 }
             if let id {
                 guard let index = next.entries.firstIndex(where: { $0.id == id }) else { throw LedgerError.missingEntry }
                 let current = next.entries[index]
                 let edited = LedgerEntry(id: id, kind: kind, amount: value, categoryID: categoryID,
-                                         note: note, day: day, createdAt: current.createdAt, dueDay: dueDate.map(LedgerDate.key), loanID: loanID)
+                                         note: note, day: day, createdAt: current.createdAt, dueDay: dueDate.map(LedgerDate.key), loanID: loanID,
+                                         salaryMonth: categoryID == LedgerCategory.salaryID ? salaryMonth ?? current.salaryMonth : nil,
+                                         status: isPlanned ? .planned : nil)
+                guard current.isPlanned == isPlanned else { throw LedgerError.missingEntry }
                 guard current != edited else { return }
                 next.entries[index] = edited
             } else {
-                let entry = LedgerEntry(kind: kind, amount: value, categoryID: categoryID, note: note, day: day, createdAt: clock(), dueDay: dueDate.map(LedgerDate.key), loanID: loanID)
+                let entry = LedgerEntry(kind: kind, amount: value, categoryID: categoryID, note: note, day: day, createdAt: clock(), dueDay: dueDate.map(LedgerDate.key), loanID: loanID, salaryMonth: salaryMonth, status: isPlanned ? .planned : nil)
                 guard !next.entries.contains(where: { $0.id == entry.id }) else { throw LedgerError.unavailable }
                 next.entries.append(entry)
             }
+            try commit(next)
+        }
+    }
+    @discardableResult
+    func confirmPlanned(_ id: UUID, amount: String, date: Date, categoryID: String, note: String) -> Bool {
+        perform {
+            guard let index = state.entries.firstIndex(where: { $0.id == id && $0.isPlanned }) else { throw LedgerError.missingEntry }
+            let day = LedgerDate.key(date)
+            guard LedgerDate.date(day) != nil, day <= LedgerDate.key(clock()) else { throw LedgerError.invalidDate }
+            var next = state
+            var entry = next.entries.remove(at: index)
+            entry.amount = try LedgerMoney.parse(amount)
+            guard categoryID != LedgerKind.expense.loanCategoryID else { throw LedgerError.invalidCategory }
+            entry.note = try validatedNote(note, categoryID: categoryID, kind: .expense, entryID: id)
+            entry.categoryID = categoryID
+            entry.day = day
+            entry.createdAt = clock()
+            entry.status = nil
+            next.entries.append(entry)
             try commit(next)
         }
     }
@@ -278,20 +425,21 @@ final class LedgerStore: ObservableObject {
             var next = state
             let entry = next.entries.remove(at: index)
             try commit(next)
-            deletedEntry = entry
+            deletedEntry = (entry, index)
             undoDeadline = clock().addingTimeInterval(10)
         }
     }
     @discardableResult
     func undoDeletion() -> Bool {
-        guard let entry = deletedEntry, let deadline = undoDeadline, clock() < deadline else {
+        guard let deletedEntry, let deadline = undoDeadline, clock() < deadline else {
             clearUndo(); return false
         }
         return perform {
+            let entry = deletedEntry.entry
             var next = state
             guard !next.entries.contains(where: { $0.id == entry.id }) else { throw LedgerError.missingEntry }
             guard category(entry.categoryID)?.kind == entry.kind else { throw LedgerError.invalidCategory }
-            next.entries.append(entry)
+            next.entries.insert(entry, at: deletedEntry.offset)
             try commit(next)
             clearUndo()
         }
@@ -369,10 +517,10 @@ final class LedgerLoanAlerts: ObservableObject {
                 if !allowed && !loans.isEmpty {
                     issue = "Qarz eslatmasini olish uchun Sozlamalarda bildirishnomalarga ruxsat bering."
                 } else if desired.count < loans.count {
-                    issue = "Bildirishnoma navbati to‘la. Ayrim qarz eslatmalari keyinroq rejalashtiriladi."
+                    issue = "Hozir faqat eng yaqin qarzlar uchun eslatma qo‘yildi. Qolganlari uchun ilovani keyinroq oching."
                 } else { issue = nil }
             } catch {
-                if !Task.isCancelled { issue = "Qarz eslatmasini rejalashtirib bo‘lmadi." }
+                if !Task.isCancelled { issue = "Qarz uchun eslatma qo‘yilmadi. Ilovani qayta ochib ko‘ring." }
             }
         }
     }

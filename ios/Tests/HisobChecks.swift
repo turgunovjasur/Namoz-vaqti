@@ -1,6 +1,204 @@
 import Foundation
 
 @main struct HisobChecks {
+    @MainActor static func checkPlannedExpenses(directory: URL) {
+        let today = LedgerDate.date("2026-12-03")!
+        let later = LedgerDate.date("2026-12-23")!
+        let store = LedgerStore(directory: directory, clock: { today })
+        precondition(store.setOpeningBalance("0", periodMode: .salary))
+        precondition(store.saveEntry(kind: .income, amount: "10000000", categoryID: LedgerCategory.salaryID,
+                                     note: "", date: today))
+        for (title, amount) in [("Avtokredit", "6000000"), ("Kommunal", "1500000")] {
+            precondition(store.saveEntry(kind: .expense, amount: amount, categoryID: "expense.other",
+                                         note: title, date: later, isPlanned: true))
+        }
+        let paidID = store.state.entries[1].id
+        let ledger = LedgerStore(directory: directory, clock: { today })
+        let filter = ledger.defaultFilter
+        let entries = ledger.historyEntries(filter: filter)
+        precondition(entries.count == 3 && LedgerTotals(entries).planned == 750_000_000)
+        precondition(ledger.closingBalance(for: filter).amount == 1_000_000_000)
+        precondition(ledger.expenseCategories(entries: entries).isEmpty)
+        precondition(!ledger.confirmPlanned(paidID, amount: "6000000", date: later, categoryID: "expense.transport", note: "Avtokredit"))
+        precondition(ledger.confirmPlanned(paidID, amount: "6000000", date: today, categoryID: "expense.transport", note: "Kredit to‘lovi"))
+        precondition(!ledger.confirmPlanned(paidID, amount: "6000000", date: today, categoryID: "expense.transport", note: "Kredit to‘lovi"))
+        let confirmed = ledger.historyEntries(filter: filter).filter { $0.id == paidID }
+        precondition(confirmed.count == 1 && confirmed[0].status == nil && confirmed[0].day == LedgerDate.key(today))
+        precondition(confirmed[0].categoryID == "expense.transport" && confirmed[0].note == "Kredit to‘lovi")
+        let after = LedgerTotals(ledger.entries(filter: filter))
+        precondition(after.expense == 600_000_000 && after.planned == 150_000_000)
+        precondition(ledger.closingBalance(for: filter).amount - after.planned == 250_000_000)
+        let nextPay = LedgerDate.date("2027-01-02")!
+        let reopened = LedgerStore(directory: directory, clock: { nextPay })
+        precondition(reopened.saveEntry(kind: .income, amount: "1", categoryID: LedgerCategory.salaryID,
+                                        note: "", date: nextPay))
+        let overdue = reopened.historyEntries(filter: reopened.defaultFilter).filter(\.isPlanned)
+        precondition(overdue.map(\.note) == ["Kommunal"])
+        precondition(reopened.confirmPlanned(overdue[0].id, amount: "1300000", date: nextPay, categoryID: overdue[0].categoryID, note: overdue[0].note))
+        precondition(reopened.totals().planned == 0 && reopened.totals().expense == 730_000_000)
+    }
+
+    @MainActor static func checkPayCycles(directory: URL) {
+        func date(_ day: String) -> Date { LedgerDate.date(day)! }
+        var now = date("2026-12-03")
+        let store = LedgerStore(directory: directory, clock: { now })
+        func add(_ kind: LedgerKind, _ amount: String, _ day: String, month: String? = nil) {
+            let category = kind == .income ? LedgerCategory.salaryID : "expense.food"
+            precondition(store.saveEntry(kind: kind, amount: amount, categoryID: category, note: "",
+                                         date: date(day), salaryMonth: month))
+        }
+        precondition(store.periodMode == .calendar)
+        add(.income, "10000000", "2026-11-05")
+        add(.expense, "8000000", "2026-11-20")
+        add(.expense, "1000000", "2026-12-03")
+        precondition(store.setOpeningBalance("0", periodMode: .salary))
+        precondition(store.cycle(for: .current)?.id == "2026-11")
+        let december = LedgerFilter(start: date("2026-12-01"))
+        add(.income, "4000000", "2026-12-05", month: "2026-12")
+        let firstPayment = store.state.entries.last!
+        add(.expense, "2000000", "2026-12-08")
+        add(.income, "3000000", "2026-12-12", month: "2026-12")
+        add(.income, "3000000", "2026-12-20", month: "2026-12")
+        add(.expense, "5000000", "2026-12-25")
+        precondition(store.cycle(for: .current)?.id == "2026-11", "Future payments must not start a cycle early")
+        now = date("2026-12-25")
+        let salary = store.defaultFilter
+        let payTotals = LedgerTotals(store.entries(filter: salary))
+        precondition(store.payCycles.count == 2 && store.cycle(for: .current)?.firstDay == "2026-12-05")
+        precondition(payTotals.income == 1_000_000_000 && payTotals.expense == 700_000_000)
+        precondition(LedgerTotals(store.entries(filter: december)).difference == 200_000_000)
+        precondition(store.closingBalance(for: salary).amount == 400_000_000)
+        precondition(store.closingBalance(for: december).amount == 400_000_000)
+        precondition(store.deleteEntry(firstPayment.id) && store.cycle(for: .current)?.firstDay == "2026-12-12")
+        precondition(store.undoDeletion() && store.cycle(for: .current)?.firstDay == "2026-12-05")
+        add(.expense, "2000000", "2027-01-02")
+        let january = store.adjacentSalaryOverviewMonth(from: salary, step: 1)!
+        precondition(january.paySelection == nil && january.title == "Yanvar 2027")
+        precondition(LedgerTotals(store.entries(filter: january)).expense == 200_000_000)
+        precondition(store.adjacentSalaryOverviewMonth(from: january, step: -1)?.paySelection == .current)
+        precondition(store.adjacentSalaryOverviewMonth(from: january, step: 1) == nil)
+        add(.expense, "10000", "2026-08-25")
+        let november = store.adjacentSalaryOverviewMonth(from: salary, step: -1)!
+        precondition(november.paySelection == .month("2026-11"))
+        let august = store.adjacentSalaryOverviewMonth(from: november, step: -1)!
+        precondition(august.title == "Avgust 2026" && august.paySelection == nil)
+        precondition(store.adjacentSalaryOverviewMonth(from: august, step: 1)?.paySelection == november.paySelection)
+        now = date("2027-01-02")
+        add(.income, "100000", "2027-01-02", month: "2026-12")
+        precondition(store.payCycles.count == 2 && store.cycle(for: .current)?.id == "2026-12")
+        add(.income, "4000000", "2027-01-05", month: "2027-01")
+        now = date("2027-01-05")
+        precondition(store.cycle(for: .current)?.id == "2027-01")
+        let previous = LedgerFilter(paySelection: .month("2026-12"))
+        precondition(LedgerDate.key(store.closingBalance(for: previous).date) == "2027-01-04")
+        let reopened = LedgerStore(directory: directory, clock: { now })
+        precondition(reopened.periodMode == .salary && reopened.payCycles == store.payCycles)
+        precondition(reopened.setOpeningBalance("0", periodMode: .calendar) && reopened.defaultFilter.paySelection == nil)
+    }
+
+    @MainActor static func checkSplitSalaryHistory(directory: URL) {
+        let today = LedgerDate.date("2026-12-02")!
+        let store = LedgerStore(directory: directory, clock: { today })
+        precondition(store.setOpeningBalance("0", periodMode: .salary))
+        func pay(_ month: String, on day: String, amount: String) {
+            precondition(store.saveEntry(kind: .income, amount: amount, categoryID: LedgerCategory.salaryID,
+                                         note: "", date: LedgerDate.date(day)!, salaryMonth: month))
+        }
+        pay("2027-01", on: "2027-01-05", amount: "8000000")
+        pay("2027-01", on: "2026-12-10", amount: "2000000")
+        let january = LedgerFilter(paySelection: .month("2027-01"))
+        func checkJanuary(_ ledger: LedgerStore) {
+            let history = ledger.historyEntries(filter: january)
+            precondition(history.map(\.day) == ["2027-01-05", "2026-12-10"], "Both January payments must appear")
+            precondition(LedgerTotals(ledger.entries(filter: january)).income == 1_000_000_000)
+        }
+        checkJanuary(store)
+        pay("2027-02", on: "2027-01-03", amount: "1000000")
+        checkJanuary(LedgerStore(directory: directory, clock: { today }))
+        let february = LedgerFilter(paySelection: .month("2027-02"))
+        precondition(store.historyEntries(filter: february).map(\.day) == ["2027-01-03"])
+    }
+
+    @MainActor static func checkSalaryPeriodBoundary(directory: URL) {
+        let today = LedgerDate.date("2026-12-02")!
+        let store = LedgerStore(directory: directory, clock: { today })
+        precondition(store.setOpeningBalance("0", periodMode: .salary))
+        func add(_ kind: LedgerKind, _ amount: String, on day: String) {
+            precondition(store.saveEntry(kind: kind, amount: amount,
+                                         categoryID: kind == .income ? LedgerCategory.salaryID : "expense.food",
+                                         note: "", date: LedgerDate.date(day)!))
+        }
+        add(.income, "15000000", on: "2026-12-01")
+        add(.expense, "11000000", on: "2026-12-02")
+        add(.expense, "2000000", on: "2027-01-02")
+        add(.income, "8000000", on: "2027-01-05")
+
+        let december = store.defaultFilter
+        let january = store.adjacentSalaryOverviewMonth(from: december, step: 1)!
+        let totals = LedgerTotals(store.entries(filter: december))
+        precondition(totals.expense == 1_300_000_000 && totals.difference == 200_000_000)
+        precondition(store.historyEntries(filter: december, kind: .expense).map(\.day) == ["2027-01-02", "2026-12-02"])
+        precondition(LedgerDate.key(store.closingBalance(for: december).date) == "2027-01-04")
+        precondition(store.closingBalance(for: december).amount == totals.difference)
+        precondition(store.entries(filter: january).map(\.day) == ["2027-01-05"])
+
+        add(.expense, "100", on: "2027-01-04")
+        add(.expense, "200", on: "2027-01-05")
+        precondition(store.historyEntries(filter: december, kind: .expense).first?.day == "2027-01-04")
+        precondition(store.historyEntries(filter: january, kind: .expense).map(\.day) == ["2027-01-05"])
+
+        // Move the salary onto the day of an existing meal, then enter another meal.
+        let payday = LedgerDate.date("2027-01-02")!
+        let payment = store.historyEntries(filter: january, kind: .income)[0]
+        precondition(store.saveEntry(id: payment.id, kind: .income, amount: "8000000",
+                                     categoryID: payment.categoryID, note: "", date: payday))
+        add(.expense, "300", on: "2027-01-02")
+        func checkMeals(_ saved: LedgerStore) {
+            let oldMeals = saved.historyEntries(filter: december, kind: .expense)
+            let newMeals = saved.historyEntries(filter: january, kind: .expense)
+            precondition(oldMeals.contains { $0.amount == 200_000_000 }, "Pre-payday meal belongs to December")
+            precondition(newMeals.map(\.amount) == [30_000], "Only the later meal belongs to January so far")
+            precondition(saved.closingBalance(for: december).amount == 200_000_000)
+            precondition(saved.closingBalance(for: december).date == payday)
+            precondition(LedgerTotals(saved.entries(filter: january)).difference == 799_970_000)
+        }
+        checkMeals(store)
+        precondition(store.deleteEntry(payment.id) && store.undoDeletion())
+        checkMeals(LedgerStore(directory: directory, clock: { today }))
+    }
+
+    @MainActor static func checkSharedPayday(directory: URL) {
+        let payday = LedgerDate.date("2028-03-05")!
+        let store = LedgerStore(directory: directory, clock: { payday })
+        precondition(store.setOpeningBalance("0", periodMode: .salary))
+        func pay(_ month: String, _ amount: String) {
+            precondition(store.saveEntry(kind: .income, amount: amount, categoryID: LedgerCategory.salaryID,
+                                         note: "", date: payday, salaryMonth: month))
+        }
+        func closing(_ month: String) -> Decimal {
+            let snapshot = store.closingBalance(for: LedgerFilter(paySelection: .month(month)))
+            precondition(snapshot.date == payday)
+            return snapshot.amount
+        }
+
+        pay("2028-03", "2000000")
+        pay("2028-02", "1000000")
+        precondition(closing("2028-02") == 100_000_000 && closing("2028-03") == 300_000_000)
+
+        // A third tied month, a split payment, opening cash and same-day spending.
+        pay("2028-01", "500000")
+        pay("2028-02", "250000")
+        precondition(store.setOpeningBalance("10000"))
+        precondition(store.saveEntry(kind: .expense, amount: "50000", categoryID: "expense.food", note: "", date: payday))
+        precondition(closing("2028-01") == 51_000_000 && closing("2028-02") == 176_000_000)
+        precondition(closing("2028-03") == 371_000_000 && store.balance(through: payday) == 371_000_000)
+        let february = LedgerFilter(paySelection: .month("2028-02"))
+        let reopened = LedgerStore(directory: directory, clock: { payday })
+        let breakdown = reopened.closingBalance(for: february)
+        precondition(breakdown.totals.income == 175_000_000 && breakdown.totals.expense == 0)
+        precondition(breakdown.amount == closing("2028-02"))
+    }
+
     @MainActor static func main() throws {
         func check(_ condition: @autoclosure () throws -> Bool, _ message: String) rethrows {
             let result = try condition()
@@ -15,6 +213,11 @@ import Foundation
         let today = LedgerDate.date("2026-11-11")!
         var clock = today
         let store = LedgerStore(directory: root, clock: { clock })
+        checkSharedPayday(directory: root.appendingPathComponent("shared-payday"))
+        checkPayCycles(directory: root.appendingPathComponent("pay-cycles"))
+        checkPlannedExpenses(directory: root.appendingPathComponent("planned"))
+        checkSplitSalaryHistory(directory: root.appendingPathComponent("split-salary"))
+        checkSalaryPeriodBoundary(directory: root.appendingPathComponent("salary-boundary"))
         check(store.isAvailable && store.state.entries.isEmpty, "Fresh ledger is empty")
         check(store.categories(.expense).contains { $0.id == "expense.loan" } &&
               store.categories(.income).contains { $0.id == "income.loan" }, "Both directions offer the built-in loan category")
@@ -121,17 +324,17 @@ import Foundation
         check(store.totals(month: november).income == 800_000_000, "Monthly income")
         check(store.totals(month: november).expense == 4_500_050, "Monthly expense excludes October")
         var filter = LedgerFilter(start: today, end: today)
-        check(filter.period.differenceTitle == "Oy bo‘yicha farq" && filter.period.reportTitle == "Oy hisoboti", "Monthly totals name their period")
+        check(filter.period.differenceTitle == "Qoldiqdagi o‘zgarish" && filter.period.reportTitle == "Oy hisoboti", "Monthly totals name their period")
         check(store.entries(filter: filter).count == 2, "Month filter excludes October")
         filter.period = .year
-        check(filter.period.differenceTitle == "Yil bo‘yicha farq" && filter.period.reportTitle == "Yil hisoboti", "Year totals name their period")
+        check(filter.period.differenceTitle == "Qoldiqdagi o‘zgarish" && filter.period.reportTitle == "Yil hisoboti", "Year totals name their period")
         check(store.entries(filter: filter).count == 3, "Year includes both months")
         let reportEntries = store.entries(filter: filter, newestFirst: false)
         check(reportEntries.map(\.id) == store.state.entries.map(\.id), "Report avoids sorting while including the whole year")
         check(store.entries(filter: filter).last?.day == "2026-10-31", "History still lists the oldest day last")
         check(store.expenseCategories(entries: reportEntries).map(\.amount) == [4_500_050, 1_200_000], "Category report totals are sorted by expense and exclude income")
         filter.period = .range
-        check(filter.period.differenceTitle == "Davr bo‘yicha farq" && filter.period.reportTitle == "Davr hisoboti", "Custom range totals name their period")
+        check(filter.period.differenceTitle == "Qoldiqdagi o‘zgarish" && filter.period.reportTitle == "Davr hisoboti", "Custom range totals name their period")
         filter.start = LedgerDate.date("2026-10-31")!
         check(store.entries(filter: filter).count == 3, "Range includes both boundary days")
         filter.categoryID = "expense.food"
@@ -139,7 +342,7 @@ import Foundation
         check(LedgerTotals(food).expense == 4_500_050 && LedgerTotals(food).income == 0, "Sum exactly the filtered rows")
         check(store.expenseCategories(entries: food).first?.amount == 4_500_050, "Chart uses same filtered rows")
         filter.period = .day
-        check(filter.period.differenceTitle == "Kun bo‘yicha farq" && filter.period.reportTitle == "Kun hisoboti", "Day totals name their period")
+        check(filter.period.differenceTitle == "Qoldiqdagi o‘zgarish" && filter.period.reportTitle == "Kun hisoboti", "Day totals name their period")
         check(store.entries(filter: filter).isEmpty, "Day and category apply together")
         filter.categoryID = nil
         filter.shift(by: 1)

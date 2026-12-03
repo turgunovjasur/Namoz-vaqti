@@ -33,6 +33,7 @@ struct HisobView: View {
     @EnvironmentObject private var loanAlerts: LedgerLoanAlerts
     @EnvironmentObject private var menus: MenuStore
     @State private var filter = LedgerFilter()
+    @State private var appliedMode: LedgerPeriodMode?
     @State private var editor: LedgerEditorRoute?
     @State private var settings = false
     @Environment(\.dynamicTypeSize) private var textSize
@@ -46,31 +47,22 @@ struct HisobView: View {
                         Label(store.error ?? "Hisobni ochib bo‘lmadi", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.red).padding().background(Color.red.opacity(0.06), in: RoundedRectangle(cornerRadius: AppRadius.card))
                     } else {
-                        let entries = store.entries(filter: filter, newestFirst: filter.showsRecentEntries)
-                        LedgerPeriodSelector(filter: $filter)
+                        let showsEntries = filter.showsRecentEntries || (store.periodMode == .salary && filter.period == .month)
+                        let entries = store.entries(filter: filter, newestFirst: showsEntries)
+                        LedgerPeriodSelector(filter: $filter, isOverview: true)
                         summary(LedgerTotals(entries))
                         if let issue = loanAlerts.issue {
                             Label(issue, systemImage: "bell.badge").font(.footnote).foregroundStyle(.secondary)
                         }
-                        HStack {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("Umumiy qoldiq").font(.subheadline).foregroundStyle(.secondary)
-                                Text(LedgerMoney.text(store.balance(through: filter.days.upperBound)) + " so‘m").font(.title3.weight(.semibold))
-                                    .monospacedDigit().accessibilityIdentifier("hisob.balance")
-                            }
-                            Spacer()
-                            Button { balanceHelp = true } label: { Image(systemName: "info.circle").appIconTarget() }
-                                .accessibilityLabel("Umumiy qoldiq qanday hisoblanadi?")
-                        }.padding(.horizontal, 16).padding(.vertical, 10)
-                            .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+                        balanceCard(entries: entries)
                         Section {
-                            if filter.showsRecentEntries {
+                            if showsEntries {
                                 let history = entries.filter { $0.loanID == nil }
                                 if history.isEmpty {
                                     if filter.categoryID == nil {
-                                        LedgerEmptyView(title: "Bu oyda yozuvlar yo‘q", message: "Kirim yoki chiqimni kiritish uchun «Yozuv qo‘shish»ni bosing.")
+                                        LedgerEmptyView(title: filter.paySelection == nil ? "Bu oyda yozuvlar yo‘q" : "Bu davrda yozuvlar yo‘q", message: "Kirim yoki chiqimni kiritish uchun «Yozuv qo‘shish»ni bosing.")
                                     } else {
-                                        LedgerEmptyView(title: "Yozuv topilmadi", message: "Boshqa kategoriyani tanlang yoki filtrni tozalang.")
+                                        LedgerEmptyView(title: "Yozuv topilmadi", message: "Bu kategoriyada yozuv yo‘q. Boshqa kategoriyani tanlang yoki barcha yozuvlarni ko‘ring.")
                                     }
                                 } else {
                                     LedgerEntryGroups(entries: Array(history.prefix(5)), onOpen: { editor = .init(entry: $0) })
@@ -94,9 +86,9 @@ struct HisobView: View {
             .menuHeader(AppModule.hisob.title, module: .hisob)
             .toolbar {
                 AppToolbarActions {
-                    NavigationLink { LedgerReportView(filter: $filter) } label: {
+                    NavigationLink { LedgerReportView(initial: filter) } label: {
                         Image(systemName: "chart.bar").appIconTarget()
-                    }.accessibilityLabel(filter.period.reportTitle)
+                    }.accessibilityLabel(filter.reportTitle)
                     Button { settings = true } label: {
                         ModuleSettingsIcon(module: .hisob)
                     }.accessibilityLabel("Hisob sozlamalari")
@@ -112,7 +104,8 @@ struct HisobView: View {
                 }.padding(.horizontal, AppSpacing.pageInset).padding(.top, 8).padding(.bottom, 12)
                     .background(Palette.paper)
             }
-            .onAppear { openWidgetEntry() }
+            .onAppear { applyMode(); openWidgetEntry() }
+            .onChange(of: store.periodMode) { _ in applyMode() }
             .onChange(of: menus.pendingLedgerEntry) { _ in openWidgetEntry() }
             .sheet(item: $editor) { route in LedgerEntrySheet(entry: route.entry) }
             .sheet(isPresented: $settings) { LedgerSettingsView() }
@@ -120,9 +113,37 @@ struct HisobView: View {
             .tint(HisobStyle.green)
         }
     }
+    private func balanceCard(entries: [LedgerEntry]) -> some View {
+        let balance = store.closingBalance(for: filter).amount
+        var entirePeriod = filter
+        entirePeriod.categoryID = nil
+        let all = filter.categoryID == nil ? entries : store.entries(filter: entirePeriod, newestFirst: false)
+        let planned = LedgerTotals(all).planned
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Umumiy qoldiq").font(.subheadline).foregroundStyle(.secondary)
+                    Text(LedgerMoney.text(balance) + " so‘m").font(.title3.weight(.semibold))
+                        .monospacedDigit().accessibilityIdentifier("hisob.balance")
+                }
+                Spacer()
+                Button { balanceHelp = true } label: { Image(systemName: "info.circle").appIconTarget() }
+                    .accessibilityLabel("Umumiy qoldiq qanday hisoblanadi?")
+            }
+            if planned > 0 {
+                LabeledContent("Rejalashtirilgan", value: LedgerMoney.text(planned) + " so‘m")
+                    .font(.subheadline)
+                LabeledContent("Erkin qoldiq", value: LedgerMoney.text(balance - planned) + " so‘m")
+                    .font(.headline).foregroundStyle(balance < planned ? HisobStyle.red : HisobStyle.green)
+            }
+        }.padding(.horizontal, 16).padding(.vertical, 10)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+    }
+
     private var balanceBreakdown: some View {
-        let totals = store.totals(through: filter.days.upperBound)
-        let cutoff = filter.days.upperBound
+        let closing = store.closingBalance(for: filter)
+        let cutoff = closing.date
+        let totals = closing.totals
         let month = LedgerMonth(cutoff)
         let day = LedgerDate.calendar.component(.day, from: cutoff)
         let asOf = "\(String(month.year))-yil \(day)-\(LedgerMonth.names[month.month - 1].lowercased()) holatiga"
@@ -132,9 +153,9 @@ struct HisobView: View {
                     balanceRow("Boshlang‘ich qoldiq", Decimal(store.state.openingBalance))
                     balanceRow("Jami kirim", totals.income, sign: "+")
                     balanceRow("Jami chiqim", totals.expense, sign: "−")
-                    if totals.loanIn > 0 { balanceRow("Qarz kirimi", totals.loanIn, sign: "+") }
-                    if totals.loanOut > 0 { balanceRow("Qarz chiqimi", totals.loanOut, sign: "−") }
-                    balanceRow("Umumiy qoldiq", Decimal(store.state.openingBalance) + totals.difference)
+                    if totals.loanIn > 0 { balanceRow("Qarz bo‘yicha kelgan pul", totals.loanIn, sign: "+") }
+                    if totals.loanOut > 0 { balanceRow("Qarz bo‘yicha berilgan pul", totals.loanOut, sign: "−") }
+                    balanceRow("Umumiy qoldiq", closing.amount)
                         .fontWeight(.semibold)
                         .accessibilityIdentifier("hisob.balance.total")
                 } header: {
@@ -161,6 +182,12 @@ struct HisobView: View {
         }
     }
 
+    private func applyMode() {
+        guard appliedMode != store.periodMode else { return }
+        appliedMode = store.periodMode
+        filter = store.defaultFilter
+    }
+
     private func openWidgetEntry() {
         guard menus.pendingLedgerEntry, menus.preferences.contains(.hisob) else { return }
         menus.pendingLedgerEntry = false
@@ -172,42 +199,48 @@ struct HisobView: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(filter.period.differenceTitle).font(.subheadline).foregroundStyle(HisobStyle.ink)
+                    Text(filter.differenceTitle).font(.subheadline).foregroundStyle(HisobStyle.ink)
                     (Text(display.number).font(.system(size: 34, weight: .bold, design: .rounded)) + Text(" " + display.suffix).font(.title3))
                         .foregroundStyle(differenceColor).minimumScaleFactor(0.65).lineLimit(1)
-                        .accessibilityLabel("\(filter.period.differenceTitle) \(display.label)")
+                        .accessibilityLabel("\(filter.differenceTitle) \(display.label)")
                     Text(LedgerMoney.text(total.difference) + " so‘m")
                         .font(.subheadline).monospacedDigit().foregroundStyle(HisobStyle.ink)
                         .accessibilityIdentifier("hisob.month.exact")
                 }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                if total.hasLoanTransactions {
-                    summaryValue("Qarz", total.loanDifference, color: HisobStyle.loanColor(total.loanDifference), signed: true)
+                if total.loanDifference != 0 {
+                    summaryValue("Qarzlar farqi", total.loanDifference, color: HisobStyle.loanColor(total.loanDifference), signed: true, alignment: .trailing)
                 }
             }
             Divider()
             HStack(alignment: .top, spacing: 12) {
                 summaryValue("Kirim", total.income, color: HisobStyle.green)
-                summaryValue("Chiqim", total.expense, color: HisobStyle.red)
+                summaryValue("Chiqim", total.expense, color: HisobStyle.red, alignment: .trailing)
             }
         }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(HisobStyle.mint, in: RoundedRectangle(cornerRadius: AppRadius.card))
     }
-    private func summaryValue(_ title: String, _ amount: Decimal, color: Color, signed: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+    private func summaryValue(_ title: String, _ amount: Decimal, color: Color, signed: Bool = false,
+                              alignment: HorizontalAlignment = .leading) -> some View {
+        VStack(alignment: alignment, spacing: 5) {
             Text(title).font(.subheadline).foregroundStyle(color)
             Text(LedgerMoney.compact(amount, signed: signed).label).foregroundStyle(color).font(.title3.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1)
             Text((signed ? LedgerMoney.signedText(amount) : LedgerMoney.text(amount)) + " so‘m")
                 .font(.subheadline).monospacedDigit().foregroundStyle(HisobStyle.ink).fixedSize(horizontal: false, vertical: true)
         }
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(alignment == .trailing ? .trailing : .leading)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
     }
 }
 
 struct LedgerPeriodSelector: View {
     @EnvironmentObject private var store: LedgerStore
     @Binding var filter: LedgerFilter
-    var loanDates = false
+    var isReport = false
+    var isOverview = false
+    var showsCategory = true
+    var entryCount: Int?
     @State private var showingFilter = false
+    private var cycle: LedgerPayCycle? { store.cycle(for: filter.paySelection) }
 
     var body: some View {
         VStack(spacing: 1) {
@@ -219,39 +252,103 @@ struct LedgerPeriodSelector: View {
                     showingFilter = true
                 } label: {
                     HStack(spacing: 5) {
-                        Text(filter.title).font(.headline)
+                        Text(filter.paySelection == nil ? filter.title : cycle?.title ?? "Oylik davri").font(.headline)
                         Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                     }.frame(minHeight: AppControl.minimumHeight)
                 }.accessibilityIdentifier("hisob.month")
-                    .accessibilityHint("Davr yoki kategoriyani tanlash")
+                    .accessibilityHint(showsCategory ? "Davr yoki kategoriyani tanlash" : "Davrni tanlash")
                 Spacer(minLength: 0)
                 if filter.period != .range && filter.period != .all { arrow(1) }
             }
-            if let id = filter.categoryID, let category = store.category(id) {
+            if let entryCount {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 5) {
+                        if let historyCaption {
+                            Text(historyCaption)
+                            Text("·").accessibilityHidden(true)
+                        }
+                        Text("\(entryCount) ta yozuv")
+                    }.fixedSize(horizontal: true, vertical: false)
+                    VStack(spacing: 2) {
+                        if let historyCaption { Text(historyCaption) }
+                        Text("\(entryCount) ta yozuv")
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center).padding(.bottom, 6)
+            } else if filter.paySelection != nil {
+                Text(cycle?.dateCaption ?? "Birinchi oylik hali kiritilmagan")
+                    .font(.caption).foregroundStyle(.secondary).padding(.bottom, 6)
+            }
+            if showsCategory, let id = filter.categoryID, let category = store.category(id) {
                 Text(category.displayName).font(.caption).foregroundStyle(.secondary)
             }
-        }.padding(.horizontal, 4).padding(.bottom, filter.categoryID == nil ? 0 : 6)
+        }.padding(.horizontal, 4).padding(.bottom, showsCategory && filter.categoryID != nil ? 6 : 0)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
             .foregroundStyle(HisobStyle.ink)
             .sheet(isPresented: $showingFilter) {
-                LedgerFilterSheet(initial: filter, loanDates: loanDates) { filter = $0 }
+                LedgerFilterSheet(initial: filter, isReport: isReport, showsCategory: showsCategory) { filter = $0 }
             }
     }
 
+    private var historyCaption: String? {
+        guard filter.paySelection != nil else { return nil }
+        guard let cycle else { return "Birinchi oylik hali kiritilmagan" }
+        guard let end = cycle.lastDay, let start = LedgerDate.date(cycle.firstDay),
+              cycle.firstDay.prefix(4) == cycle.id.prefix(4),
+              (0...12).contains(LedgerDate.calendar.dateComponents([.month], from: start, to: end).month ?? -1),
+              end > start else { return cycle.dateCaption }
+        return LedgerDate.label(cycle.firstDay, includeYear: false) + " – " +
+            LedgerDate.label(LedgerDate.key(end), includeYear: false)
+    }
+
     private func arrow(_ step: Int) -> some View {
-        Button {
-            InputKeyboard.dismiss()
-            filter.shift(by: step)
-        } label: {
-            Image(systemName: step < 0 ? "chevron.left" : "chevron.right").appIconTarget()
-        }.accessibilityLabel((step < 0 ? "Oldingi " : "Keyingi ") +
-                             (filter.period == .day ? "kun" : filter.period.rawValue.lowercased()))
+        ZStack {
+            if let target = adjacentPeriod(step) {
+                Button {
+                    InputKeyboard.dismiss()
+                    filter = target
+                } label: {
+                    Image(systemName: step < 0 ? "chevron.left" : "chevron.right").appIconTarget()
+                }
+                .accessibilityLabel((step < 0 ? "Oldingi " : "Keyingi ") +
+                                    (filter.period == .day ? "kun" : filter.period.rawValue.lowercased()))
+            }
+        }
+        .frame(width: AppControl.minimumHeight)
+    }
+
+    private func adjacentPeriod(_ step: Int) -> LedgerFilter? {
+        if isOverview && store.periodMode == .salary && filter.period == .month {
+            return store.adjacentSalaryOverviewMonth(from: filter, step: step)
+        }
+        var target = filter
+        if let selection = filter.paySelection {
+            let cycles = store.payCycles
+            let index: Int
+            if let cycleID = cycle?.id, let currentIndex = cycles.firstIndex(where: { $0.id == cycleID }) {
+                index = currentIndex + step
+            } else if selection == .current && step > 0 {
+                // Before the first salary, the next period is the first recorded cycle.
+                index = 0
+            } else {
+                return nil
+            }
+            guard cycles.indices.contains(index) else { return nil }
+            let id = cycles[index].id
+            target.paySelection = id == store.cycle(for: .current)?.id ? .current : .month(id)
+        } else {
+            target.shift(by: step)
+            guard target.start != filter.start else { return nil }
+        }
+        return target
     }
 }
 
-private struct LedgerFilterSheet: View {
+struct LedgerFilterSheet: View {
     @EnvironmentObject private var store: LedgerStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var draft: LedgerFilter
     @State private var isRange: Bool
     @State private var hasRangeDraft: Bool
@@ -259,10 +356,13 @@ private struct LedgerFilterSheet: View {
     @State private var rangeEnd: Date
     let apply: (LedgerFilter) -> Void
 
-    let loanDates: Bool
+    let isReport: Bool
+    let showsCategory: Bool
+    @State private var calendarExpanded = false
 
-    init(initial: LedgerFilter, loanDates: Bool, apply: @escaping (LedgerFilter) -> Void) {
-        self.loanDates = loanDates
+    init(initial: LedgerFilter, isReport: Bool = false, showsCategory: Bool = true, apply: @escaping (LedgerFilter) -> Void) {
+        self.isReport = isReport
+        self.showsCategory = showsCategory
         var single = initial
         if initial.period == .range { single.period = .day }
         _draft = State(initialValue: single)
@@ -278,13 +378,42 @@ private struct LedgerFilterSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: AppSpacing.cardGap) {
-                    if loanDates {
-                        Button("Barcha davrlar") {
-                            apply(LedgerFilter(period: .all))
-                            dismiss()
-                        }.frame(maxWidth: .infinity, minHeight: AppControl.minimumHeight)
-                            .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+                    if draft.paySelection != nil {
+                        salaryPeriodRow
                     } else {
+                        Button {
+                            calendarExpanded.toggle()
+                        } label: {
+                            periodRow(title: isRange ? rangeTitle : draft.title,
+                                      detail: isRange || draft.period != .month ? nil : spanLabel,
+                                      symbol: calendarExpanded ? "chevron.up" : "chevron.down")
+                        }
+                        .buttonStyle(.plain).accessibilityIdentifier("hisob.choosePeriod")
+                        if calendarExpanded {
+                            HStack(spacing: 2) {
+                                modeButton("Kalendar", range: false)
+                                modeButton("Sana oralig‘i", range: true)
+                            }.padding(2).background(.quaternary, in: RoundedRectangle(cornerRadius: AppRadius.control))
+                            if isRange {
+                                VStack(spacing: 8) {
+                                    DatePicker("Boshlanish sanasi", selection: Binding(get: { rangeStart }, set: {
+                                        rangeStart = $0
+                                        rangeEnd = max(rangeEnd, $0)
+                                    }), displayedComponents: .date)
+                                        .accessibilityIdentifier("hisob.range.start")
+                                    Divider()
+                                    DatePicker("Tugash sanasi", selection: $rangeEnd,
+                                               in: LedgerDate.calendar.startOfDay(for: rangeStart)..., displayedComponents: .date)
+                                        .accessibilityIdentifier("hisob.range.end")
+                                }.padding(14).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+                                    .environment(\.locale, Locale(identifier: "uz_Latn_UZ"))
+                                    .environment(\.calendar, LedgerDate.calendar)
+                            } else {
+                                LedgerDateGrid(filter: $draft)
+                            }
+                        }
+                    }
+                    if showsCategory {
                         HStack {
                             Text("Kategoriya")
                             Spacer()
@@ -301,36 +430,11 @@ private struct LedgerFilterSheet: View {
                         }.padding(.horizontal, 14).frame(minHeight: AppControl.minimumHeight)
                             .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
                     }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(loanDates ? "Qaytarish sanasi" : "Davr").font(.subheadline).foregroundStyle(.secondary)
-                        HStack(spacing: 2) {
-                            modeButton("Sana", range: false)
-                            modeButton("Oraliq", range: true)
-                        }.padding(2).background(.quaternary, in: RoundedRectangle(cornerRadius: AppRadius.control))
-                    }
-                    if isRange {
-                        VStack(spacing: 8) {
-                            DatePicker("Boshlanish", selection: Binding(get: { rangeStart }, set: {
-                                rangeStart = $0
-                                rangeEnd = max(rangeEnd, $0)
-                            }), displayedComponents: .date)
-                                .accessibilityIdentifier("hisob.range.start")
-                            Divider()
-                            DatePicker("Tugash", selection: $rangeEnd,
-                                       in: LedgerDate.calendar.startOfDay(for: rangeStart)..., displayedComponents: .date)
-                                .accessibilityIdentifier("hisob.range.end")
-                        }.padding(14).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
-                            .environment(\.locale, Locale(identifier: "uz_Latn_UZ"))
-                            .environment(\.calendar, LedgerDate.calendar)
-                    } else {
-                        LedgerDateGrid(filter: $draft)
-                        Label(draft.period == .day ? draft.title : spanLabel, systemImage: "calendar")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    if !loanDates {
+                    if hasCustomFilter {
                         Button("Filtrlarni tozalash") {
-                            apply(LedgerFilter())
+                            var cleared = store.defaultFilter
+                            if !showsCategory { cleared.categoryID = draft.categoryID }
+                            apply(cleared)
                             dismiss()
                         }
                         .frame(minHeight: AppControl.minimumHeight)
@@ -358,7 +462,64 @@ private struct LedgerFilterSheet: View {
             }
         }.tint(HisobStyle.green)
             .presentationDragIndicator(.visible)
-            .presentationDetents(isRange ? [.fraction(0.72), .large] : [.large])
+            .presentationDetents(textSize.isAccessibilitySize || calendarExpanded ? [.large] : [.medium, .large])
+    }
+
+    private var hasCustomFilter: Bool {
+        if showsCategory && draft.categoryID != nil { return true }
+        if store.periodMode == .salary { return draft.paySelection != .current }
+        return isRange || draft.period != .month || LedgerMonth(draft.start) != LedgerMonth()
+    }
+
+    private var rangeTitle: String {
+        LedgerFilter(period: .range, start: rangeStart, end: rangeEnd).title
+    }
+
+    private var salaryPeriodRow: some View {
+        let current = store.cycle(for: .current)
+        let selected = store.cycle(for: draft.paySelection)
+        return Menu {
+            ForEach(store.payCycles.reversed()) { cycle in
+                Button {
+                    draft.paySelection = cycle == current ? .current : .month(cycle.id)
+                } label: {
+                    if selected == cycle { Label(cycle.title, systemImage: "checkmark") }
+                    else { Text(cycle.title) }
+                }
+            }
+            if isReport {
+                Button("Kalendar sanalarini tanlash") {
+                    draft.start = selected.flatMap { LedgerDate.date($0.id + "-01") } ?? Date()
+                    draft.paySelection = nil
+                    draft.period = .month
+                    isRange = false
+                    calendarExpanded = true
+                }
+            }
+        } label: {
+            periodRow(title: selected?.title ?? "Oylik hali kiritilmagan",
+                      detail: selected?.dateCaption ?? "Birinchi oylikni kirimga yozsangiz, davr shu kundan boshlanadi.",
+                      symbol: store.payCycles.isEmpty && !isReport ? nil : "chevron.down")
+        }
+        .buttonStyle(.plain)
+        .disabled(store.payCycles.isEmpty && !isReport)
+        .accessibilityIdentifier("hisob.choosePeriod")
+    }
+
+    private func periodRow(title: String, detail: String?, symbol: String?) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Davr").foregroundStyle(HisobStyle.ink)
+                Spacer()
+                Text(title).foregroundStyle(HisobStyle.green).multilineTextAlignment(.trailing)
+                if let symbol { Image(systemName: symbol).font(.caption).foregroundStyle(HisobStyle.green) }
+            }
+            if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: AppControl.minimumHeight, alignment: .leading)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+        .contentShape(Rectangle())
     }
 
     private func modeButton(_ title: String, range: Bool) -> some View {
@@ -481,51 +642,59 @@ private struct LedgerDateGrid: View {
     }
 }
 
-struct LedgerLoanStatus: View {
-    let remaining: Int64
+private struct LedgerStatusBadge: View {
+    let title: String
+    let symbol: String
+    let tint: Color
+
     var body: some View {
-        let closed = remaining == 0
-        let tint = closed ? HisobStyle.green : HisobStyle.weekend
-        Label(closed ? "Yopilgan" : "Ochiq",
-              systemImage: closed ? "checkmark.circle" : "clock")
+        HStack(spacing: 4) {
+            Image(systemName: symbol).accessibilityHidden(true)
+            Text(title)
+        }
             .font(.caption.weight(.semibold)).foregroundStyle(tint)
             .padding(.horizontal, 8).padding(.vertical, 4).background(tint.opacity(0.1), in: Capsule())
+    }
+}
+
+struct LedgerLoanStatus: View {
+    let state: LedgerLoanState
+    var body: some View {
+        LedgerStatusBadge(title: state.rawValue,
+                          symbol: state == .closed ? "checkmark.circle" : "clock",
+                          tint: state == .closed ? HisobStyle.green : HisobStyle.weekend)
     }
 }
 
 struct LedgerEntryRow: View {
     @EnvironmentObject private var store: LedgerStore
     let entry: LedgerEntry
-    var showsOpenLoans = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         let category = store.category(entry.categoryID)
-        let incoming = showsOpenLoans ? entry.kind == .expense : entry.kind == .income
+        let incoming = entry.kind == .income
         let color = incoming ? HisobStyle.green : HisobStyle.red
-        let title = entry.note.isEmpty ? (category?.name ?? "Yozuv") : entry.note
+        let title = entry.note.isEmpty ? (entry.isLoan ? entry.loanTitle : category?.name ?? "Yozuv") : entry.note
         let loan = store.loan(for: entry)
-        let amount = LedgerMoney.text(Decimal(showsOpenLoans ? store.remaining(entry) : entry.amount))
-        let sign = showsOpenLoans ? "" : entry.kind == .income ? "+" : "−"
+        let stackStatus = dynamicTypeSize.isAccessibilitySize && (loan != nil || entry.isPlanned)
+        let amount = LedgerMoney.text(Decimal(entry.amount))
+        let sign = entry.kind == .income ? "+" : "−"
         let amountLabel = Text(sign + amount)
             .font(.body.weight(.semibold)).foregroundStyle(color).monospacedDigit()
-            .accessibilityLabel((showsOpenLoans ? "Qoldiq " : sign) + amount + " so‘m")
+            .accessibilityLabel(sign + amount + " so‘m")
         HStack(spacing: 8) {
-            Image(systemName: category?.symbol ?? "tag").font(.title3)
-                .foregroundStyle(color).appIconTarget()
-                .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: AppRadius.control))
+            Image(systemName: category?.symbol ?? "tag").font(.body.weight(.medium))
+                .frame(width: 32, height: 32).foregroundStyle(color)
+                .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
                 Text(title)
                     .font(.body.weight(.medium)).foregroundStyle(HisobStyle.ink).lineLimit(2)
                     .accessibilityLabel(entry.isLoan ? (entry.note.isEmpty ? entry.loanTitle : entry.note + ", " + entry.loanTitle) : title)
-                if showsOpenLoans {
-                    Text(entry.kind == .expense ? "Menga qaytariladi" : "Men qaytaraman")
-                        .font(.caption).foregroundStyle(.secondary)
-                    if dynamicTypeSize.isAccessibilitySize { amountLabel }
-                } else if let loan {
+                if let loan {
                     if store.remaining(loan) > 0, let due = loan.dueDay {
                         let date = LedgerDate.label(due, includeYear: due.prefix(4) != loan.day.prefix(4))
-                        Text(entry.note.isEmpty ? date : "Qarz · " + date)
+                        Text("Qaytarish muddati · " + date)
                             .font(.caption).foregroundStyle(.secondary)
                             .accessibilityLabel("Qaytarish sanasi " + LedgerDate.label(due))
                     } else if !entry.note.isEmpty {
@@ -534,36 +703,50 @@ struct LedgerEntryRow: View {
                 } else if !entry.note.isEmpty || category?.isArchived == true {
                     Text(category?.displayName ?? "Boshqa").font(.caption).foregroundStyle(.secondary)
                 }
+                if stackStatus {
+                    statusBadge(loan: loan)
+                    amountLabel
+                }
             }
             Spacer(minLength: 0)
-            if let loan, !showsOpenLoans || !dynamicTypeSize.isAccessibilitySize {
-                LedgerLoanStatus(remaining: store.remaining(loan))
-                    .fixedSize(horizontal: true, vertical: false)
+            if !stackStatus {
+                statusBadge(loan: loan)
+                    .fixedSize()
+                amountLabel.lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
             }
-            if !showsOpenLoans || !dynamicTypeSize.isAccessibilitySize {
-                amountLabel.lineLimit(1).minimumScaleFactor(0.7)
-            }
-        }.padding(.vertical, 10).contentShape(Rectangle())
+        }.padding(.vertical, 9).frame(minHeight: 52).contentShape(Rectangle())
             .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func statusBadge(loan: LedgerEntry?) -> some View {
+        if entry.isPlanned {
+            LedgerStatusBadge(title: "Rejalashtirilgan", symbol: "clock", tint: HisobStyle.weekend)
+        } else if let loan {
+            LedgerLoanStatus(state: .init(amount: loan.amount, remaining: store.remaining(loan)))
+        }
     }
 }
 
 struct LedgerEntryGroups: View {
     let entries: [LedgerEntry]
-    var showsOpenLoans = false
     var onOpen: (LedgerEntry) -> Void
+    static func heading(for day: String) -> String {
+        let prefix = day == LedgerDate.key(Date()) ? "Bugun · " : ""
+        return prefix + LedgerDate.label(day)
+    }
+
     var body: some View {
-        let groups = Dictionary(grouping: entries) { showsOpenLoans ? $0.dueDay ?? $0.day : $0.day }
-        let today = LedgerDate.key(Date())
+        let groups = Dictionary(grouping: entries) { $0.day }
         VStack(alignment: .leading, spacing: 20) {
-            ForEach(groups.keys.sorted(by: showsOpenLoans ? (<) : (>)), id: \.self) { day in
+            ForEach(groups.keys.sorted(by: >), id: \.self) { day in
                 VStack(alignment: .leading, spacing: 4) {
-                    let prefix = day == today ? "Bugun · " : showsOpenLoans && day < today ? "Muddati o‘tgan · " : ""
-                    Text(prefix + LedgerDate.label(day))
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(showsOpenLoans && day < today ? HisobStyle.red : Color.secondary).padding(.bottom, 6)
+                    let rows = groups[day] ?? []
+                    Text(Self.heading(for: day))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.secondary).padding(.bottom, 6)
                         .accessibilityAddTraits(.isHeader)
-                    ForEach(groups[day] ?? []) { entry in
-                        Button { onOpen(entry) } label: { LedgerEntryRow(entry: entry, showsOpenLoans: showsOpenLoans) }.buttonStyle(.plain)
+                    ForEach(rows) { entry in
+                        Button { onOpen(entry) } label: { LedgerEntryRow(entry: entry) }.buttonStyle(.plain)
                         Divider().opacity(0.5)
                     }
                 }
@@ -597,7 +780,7 @@ struct LedgerUndoBar: View {
                 HStack {
                     Text("Yozuv o‘chirildi").font(.subheadline)
                     Spacer()
-                    Button("Qaytarish") { if !store.undoDeletion() { error = store.error ?? "Qaytarish muddati tugadi." } }.font(.subheadline.bold())
+                    Button("Tiklash") { if !store.undoDeletion() { error = store.error ?? "Yozuvni tiklash uchun berilgan 10 soniya o‘tdi." } }.font(.subheadline.bold())
                 }.padding(15).background(HisobStyle.mint, in: RoundedRectangle(cornerRadius: AppRadius.card))
                     .task(id: deadline) {
                         do { try await Task.sleep(nanoseconds: UInt64(max(0, deadline.timeIntervalSinceNow) * 1_000_000_000)) }
@@ -611,7 +794,7 @@ struct LedgerUndoBar: View {
 
 extension View {
     func ledgerAlert(_ error: Binding<String?>) -> some View {
-        alert("Hisob", isPresented: Binding(get: { error.wrappedValue != nil }, set: { if !$0 { error.wrappedValue = nil } })) {
+        alert("Amalni bajarib bo‘lmadi", isPresented: Binding(get: { error.wrappedValue != nil }, set: { if !$0 { error.wrappedValue = nil } })) {
             Button("Yopish", role: .cancel) { error.wrappedValue = nil }
         } message: { Text(error.wrappedValue ?? "") }
     }

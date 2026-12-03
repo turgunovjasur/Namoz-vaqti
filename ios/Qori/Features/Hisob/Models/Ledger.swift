@@ -9,6 +9,7 @@ enum LedgerKind: String, Codable, CaseIterable, Identifiable {
 }
 
 struct LedgerCategory: Codable, Identifiable, Equatable {
+    static let salaryID = "income.salary"
     var id: String
     var name: String
     var kind: LedgerKind
@@ -40,7 +41,7 @@ struct LedgerCategory: Codable, Identifiable, Equatable {
         .init(id: "expense.health", name: "Sog‘liq", kind: .expense, symbol: "cross.case"),
         .init(id: "expense.shopping", name: "Xarid", kind: .expense, symbol: "bag"),
         .init(id: "expense.other", name: "Boshqa", kind: .expense, symbol: "ellipsis.circle"),
-        .init(id: "income.salary", name: "Oylik", kind: .income, symbol: "creditcard"),
+        .init(id: salaryID, name: "Oylik", kind: .income, symbol: "creditcard"),
         .init(id: "income.extra", name: "Qo‘shimcha daromad", kind: .income, symbol: "briefcase"),
         .init(id: "income.gift", name: "Sovg‘a", kind: .income, symbol: "gift"),
         .init(id: "income.other", name: "Boshqa", kind: .income, symbol: "plus.circle")
@@ -57,6 +58,14 @@ struct LedgerEntry: Codable, Identifiable, Equatable {
     var createdAt: Date
     var dueDay: String?
     var loanID: UUID? // Repayments point to the original loan entry.
+    var salaryMonth: String?
+    var status: Status?
+    enum Status: String, Codable { case planned }
+    var isPlanned: Bool { status == .planned }
+    var payMonth: String? {
+        guard kind == .income, categoryID == LedgerCategory.salaryID else { return nil }
+        return salaryMonth ?? String(day.prefix(7))
+    }
     var isLoan: Bool { categoryID == kind.loanCategoryID }
     var loanTitle: String {
         if loanID != nil { return kind == .income ? "Qarz qaytdi" : "Qarzni qaytardim" }
@@ -71,9 +80,55 @@ struct LedgerState: Codable, Equatable {
     var categories = LedgerCategory.defaults
     var defaultExpenseCategoryID: String?
     var defaultIncomeCategoryID: String?
+    var periodMode: LedgerPeriodMode?
+}
+
+enum LedgerPeriodMode: String, Codable, CaseIterable {
+    case calendar, salary
+
+    var title: String { self == .calendar ? "Kalendar oyi bo‘yicha" : "Oylik tushumiga qarab" }
+    var detail: String {
+        self == .calendar ? "Hisob davri har oyning 1-kunida boshlanadi." : "Davr shu oy uchun birinchi oylik tushgan kuni boshlanadi. Keyingi qismlar ham shu davrga qo‘shiladi."
+    }
+}
+
+// Entries are appended in recording order. The offset breaks ties on a transaction day.
+struct LedgerPosition: Comparable {
+    let day: String
+    let offset: Int
+
+    static func < (lhs: Self, rhs: Self) -> Bool {
+        (lhs.day, lhs.offset) < (rhs.day, rhs.offset)
+    }
+}
+
+struct LedgerPayCycle: Equatable, Identifiable {
+    let id: String // The salary month the user selected.
+    let start: LedgerPosition
+    let nextStart: LedgerPosition?
+    let lastDay: Date?
+    var firstDay: String { start.day }
+    var dateCaption: String {
+        guard let start = LedgerDate.date(firstDay) else { return firstDay }
+        if let end = lastDay, end >= start {
+            return LedgerFilter(period: .range, start: start, end: end).title
+        }
+        let sameYear = firstDay.prefix(4) == id.prefix(4)
+        return LedgerDate.label(firstDay, includeYear: !sameYear) + "dan boshlab"
+    }
+    var title: String {
+        guard let date = LedgerDate.date(id + "-01") else { return id }
+        let month = LedgerMonth(date)
+        return "\(LedgerMonth.names[month.month - 1]) oyligi · \(month.year)"
+    }
+}
+
+enum LedgerPaySelection: Hashable {
+    case current, month(String)
 }
 
 struct LedgerTotals {
+    var planned: Decimal = 0
     var income: Decimal = 0
     var expense: Decimal = 0
     var loanIn: Decimal = 0
@@ -84,7 +139,8 @@ struct LedgerTotals {
 
     init(_ entries: [LedgerEntry] = []) {
         for entry in entries {
-            if entry.isLoan {
+            if entry.isPlanned { planned += Decimal(entry.amount) }
+            else if entry.isLoan {
                 if entry.kind == .income { loanIn += Decimal(entry.amount) }
                 else { loanOut += Decimal(entry.amount) }
             } else if entry.kind == .income { income += Decimal(entry.amount) }
@@ -147,8 +203,20 @@ enum LedgerPeriod: String, CaseIterable {
         case .range, .all: return "Davr"
         }
     }
-    var differenceTitle: String { scope + " bo‘yicha farq" }
+    var differenceTitle: String { "Qoldiqdagi o‘zgarish" }
     var reportTitle: String { scope + " hisoboti" }
+}
+
+enum LedgerLoanState: String, CaseIterable {
+    case open = "Ochiq"
+    case partial = "Qisman yopilgan"
+    case closed = "Yopilgan"
+
+    init(amount: Int64, remaining: Int64) {
+        if remaining == 0 { self = .closed }
+        else if remaining < amount { self = .partial }
+        else { self = .open }
+    }
 }
 
 struct LedgerFilter {
@@ -156,8 +224,11 @@ struct LedgerFilter {
     var start = Date()
     var end = Date()
     var categoryID: String?
+    var paySelection: LedgerPaySelection?
 
-    var showsRecentEntries: Bool { period == .month && LedgerMonth(start) == LedgerMonth() }
+    var showsRecentEntries: Bool { paySelection != nil || (period == .month && LedgerMonth(start) == LedgerMonth()) }
+    var differenceTitle: String { period.differenceTitle }
+    var reportTitle: String { paySelection == nil ? period.reportTitle : "Davr hisoboti" }
 
     var title: String {
         let month = LedgerMonth(start)
@@ -167,10 +238,13 @@ struct LedgerFilter {
         case .month: return month.title
         case .day: return LedgerDate.label(LedgerDate.key(start))
         case .range:
-            let first = LedgerMonth(start) == LedgerMonth(end)
-                ? String(LedgerDate.calendar.component(.day, from: start))
-                : LedgerDate.label(LedgerDate.key(start))
-            return first + "–" + LedgerDate.label(LedgerDate.key(end))
+            let lastMonth = LedgerMonth(end)
+            let first = LedgerDate.key(start), last = LedgerDate.key(end)
+            if first == last { return LedgerDate.label(first) }
+            if month.year != lastMonth.year { return LedgerDate.label(first) + " – " + LedgerDate.label(last) }
+            let from = month == lastMonth ? String(LedgerDate.calendar.component(.day, from: start))
+                : LedgerDate.label(first, includeYear: false)
+            return "\(month.year)-yil " + from + "–" + LedgerDate.label(last, includeYear: false)
         }
     }
 
@@ -217,8 +291,8 @@ enum LedgerDate {
     static func label(_ day: String, includeYear: Bool = true) -> String {
         guard let date = date(day) else { return day }
         let parts = calendar.dateComponents([.day, .month, .year], from: date)
-        let short = "\(parts.day!) \(LedgerMonth.names[parts.month! - 1].lowercased())"
-        return includeYear ? "\(short), \(parts.year!)" : short
+        let short = "\(parts.day!)-\(LedgerMonth.names[parts.month! - 1].lowercased())"
+        return includeYear ? "\(parts.year!)-yil \(short)" : short
     }
 }
 
@@ -226,15 +300,15 @@ enum LedgerError: LocalizedError {
     case invalidLoan, invalidAmount, invalidCategory, invalidDate, invalidNote, duplicateCategory, unavailable, missingEntry, protectedCategory
     var errorDescription: String? {
         switch self {
-        case .invalidLoan: return "Qarz summasi, sana va qaytimlarni tekshiring. Qaytim qarz qoldig‘idan oshmasligi kerak. Qaytimi bor qarzni o‘chirishdan avval qaytim yozuvlarini tahrirlang."
-        case .invalidAmount: return "Summani to‘g‘ri kiriting. Ko‘pi bilan 999 999 999 999,99 so‘m mumkin. Eng kichik birlik — 0,01 so‘m. Yozuv summasi noldan katta bo‘lsin."
+        case .invalidLoan: return "To‘lov qarz qoldig‘idan oshmasligi va sanasi qarz olingan yoki berilgan kundan oldin bo‘lmasligi kerak. Qarzni o‘chirish uchun avval unga tegishli to‘lovlarni o‘chiring."
+        case .invalidAmount: return "Summani so‘mda, verguldan keyin ko‘pi bilan ikki raqam bilan kiriting. Kirim va chiqim 0,01 dan 999 999 999 999,99 so‘mgacha bo‘lishi mumkin."
         case .invalidCategory: return "Kirim yoki chiqimga mos kategoriya tanlang."
         case .protectedCategory: return "Bu doimiy kategoriyani o‘chirib bo‘lmaydi."
         case .invalidDate: return "Sanani tekshiring."
         case .invalidNote: return "Izoh 300 belgidan oshmasin."
-        case .duplicateCategory: return "Kategoriya nomi 1–30 belgi bo‘lsin va shu turda takrorlanmasin."
-        case .unavailable: return "Hisob faylini ochib bo‘lmadi. Mavjud ma’lumotlar o‘zgartirilmadi. Ilovani qayta ochib ko‘ring."
-        case .missingEntry: return "Yozuv topilmadi. Tarixni qayta oching."
+        case .duplicateCategory: return "Kategoriya uchun 1–30 belgidan iborat nom kiriting. Shu turdagi kategoriyalarning nomi har xil bo‘lishi kerak."
+        case .unavailable: return "Hisob yozuvlarini ochib bo‘lmadi. Ilovani qayta ochib ko‘ring."
+        case .missingEntry: return "Yozuv topilmadi. Yozuvlar tarixini qayta oching."
         }
     }
 }
