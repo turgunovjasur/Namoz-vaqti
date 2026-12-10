@@ -32,6 +32,44 @@ private struct BukhariBoundaries: Decodable {
     }
 }
 
+// The index stores chapter introductions verbatim and references the downloaded
+// narrations by ID, so existing installations can assemble the same chapters offline.
+private struct BukhariChapter: Decodable {
+    let chapter: String
+    let pageStart: Int
+    let pageEnd: Int
+    let parts: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case chapter, parts
+        case pageStart = "page_start", pageEnd = "page_end"
+    }
+
+    static func assemble(_ corpus: AdviceCorpus, index: Data, pages: Int) throws -> AdviceCorpus {
+        let chapters = try JSONDecoder().decode([Self].self, from: index)
+        var reports = Dictionary(uniqueKeysWithValues: corpus.passages.map { ($0.id, $0) })
+        let passages = try chapters.enumerated().map { offset, entry in
+            guard !entry.chapter.isEmpty, !entry.parts.isEmpty, entry.pageStart > 0,
+                  entry.pageStart <= entry.pageEnd, entry.pageEnd <= pages else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            var aliases: [String] = []
+            let paragraphs = try entry.parts.map { part in
+                guard part.hasPrefix("bux1-") else { return part }
+                guard let report = reports.removeValue(forKey: part) else { throw CocoaError(.fileReadCorruptFile) }
+                aliases.append(report.id)
+                aliases.append(contentsOf: report.legacyIDs ?? [])
+                return report.text
+            }
+            return AdvicePassage(id: "bux1-chapter-\(offset + 1)", text: paragraphs.joined(separator: "\n\n"),
+                                 pageStart: entry.pageStart, pageEnd: entry.pageEnd, reference: "",
+                                 chapter: entry.chapter, kind: "chapter", legacyIDs: aliases)
+        }
+        guard reports.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        return AdviceCorpus(title: corpus.title, author: corpus.author, translator: corpus.translator, passages: passages)
+    }
+}
+
 struct AdviceNotificationRoute: Equatable {
     let requestID = UUID()
     let deliveryID: String
@@ -164,15 +202,18 @@ final class NasihatStore: ObservableObject {
         }
         next.current = nil
         next.shownAt = nil
-        // Keep read history and explicit bookmarks. Only complete reports may be pending.
+        // Several old deliveries may now refer to a single chapter. Keep the earliest pending delivery.
         let bookID = BukhariBoundaries.bookID
         var pending = Set<String>()
         let previousItems = next.queue.items
         next.queue.items.removeAll { item in
             guard item.readAt == nil, item.advice.book.id == bookID else { return false }
-            return !item.advice.passage.isChapterNarration ||
-                (corpora[bookID] != nil && byID[item.advice.id] == nil) ||
-                !pending.insert(item.advice.id).inserted
+            if corpora[bookID] != nil {
+                guard byID[item.advice.id] != nil else { return true }
+            } else if !item.advice.passage.isBookChapter && !item.advice.passage.isChapterNarration {
+                return true
+            }
+            return !pending.insert(item.advice.id).inserted
         }
         if next.queue.items.count != previousItems.count {
             if next.queue.unread(at: date).isEmpty { next.queue.pausedUntilRead = false }
@@ -414,6 +455,10 @@ final class NasihatStore: ObservableObject {
               Set(corpus.passages.map(\.id)).count == corpus.passages.count,
               corpus.passages.allSatisfy({ !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.pageStart > 0 && $0.pageEnd >= $0.pageStart && $0.pageEnd <= pages }) else {
             throw CocoaError(.fileReadCorruptFile)
+        }
+        if book.id == BukhariBoundaries.bookID {
+            let index = try Data(contentsOf: resources.appendingPathComponent("bukhari-chapters.json"))
+            return try BukhariChapter.assemble(corpus, index: index, pages: pages)
         }
         return corpus
     }

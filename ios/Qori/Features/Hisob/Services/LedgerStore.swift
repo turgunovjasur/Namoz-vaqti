@@ -137,7 +137,7 @@ final class LedgerStore: ObservableObject {
             let today = LedgerDate.key(clock())
             return payCycles.last { $0.firstDay <= today }
         case .month(let id): return payCycles.first { $0.id == id }
-        case nil: return nil
+        case .months, nil: return nil
         }
     }
 
@@ -201,6 +201,11 @@ final class LedgerStore: ObservableObject {
         catch { self.error = error.localizedDescription; return false }
     }
     func category(_ id: String) -> LedgerCategory? { state.categories.first { $0.id == id } }
+    func categorySelectionLabel(_ ids: Set<String>) -> String {
+        if ids.isEmpty { return "Barchasi" }
+        if ids.count == 1, let id = ids.first, let category = category(id) { return category.displayName }
+        return "\(ids.count) ta kategoriya"
+    }
     func categories(_ kind: LedgerKind, includeArchived: Bool = false) -> [LedgerCategory] {
         state.categories.filter { $0.kind == kind && (includeArchived || !$0.isArchived) }
     }
@@ -265,29 +270,44 @@ final class LedgerStore: ObservableObject {
     }
     func entries(filter: LedgerFilter, kind: LedgerKind? = nil, query: String = "", newestFirst: Bool = true) -> [LedgerEntry] {
         if let selection = filter.paySelection {
-            guard let cycle = cycle(for: selection) else {
+            let cycles: [LedgerPayCycle]
+            if case .months(let ids) = selection {
+                cycles = payCycles.filter { ids.contains($0.id) }
+            } else {
+                cycles = cycle(for: selection).map { [$0] } ?? []
+            }
+            guard !cycles.isEmpty else {
                 guard selection == .current else { return [] }
-                return entries(kind: kind, categoryID: filter.categoryID, query: query, newestFirst: newestFirst,
+                return entries(kind: kind, categoryIDs: filter.categoryIDs, query: query, newestFirst: newestFirst,
                                matching: { _, entry in entry.isPlanned && (self.payCycles.first.map { entry.day < $0.firstDay } ?? true) })
             }
-            let asOf = max(cycle.firstDay, LedgerDate.key(clock()), cycle.lastDay.map(LedgerDate.key) ?? cycle.firstDay)
-            return entries(kind: kind, categoryID: filter.categoryID, query: query, newestFirst: newestFirst,
+            let today = LedgerDate.key(clock())
+            let selectedIDs = Set(cycles.map(\.id))
+            let periods = cycles.map { cycle in
+                (cycle, max(cycle.firstDay, today, cycle.lastDay.map(LedgerDate.key) ?? cycle.firstDay))
+            }
+            return entries(kind: kind, categoryIDs: filter.categoryIDs, query: query, newestFirst: newestFirst,
                            matching: { offset, entry in
-                if let month = entry.payMonth { return month == cycle.id }
-                if entry.isPlanned {
-                    let withinEnd = cycle.nextStart.map { entry.day < $0.day } ?? true
-                    return withinEnd && (selection == .current || entry.day >= cycle.firstDay)
-                }
-                guard entry.day <= asOf else { return false }
+                if let month = entry.payMonth { return selectedIDs.contains(month) }
                 let position = LedgerPosition(day: entry.day, offset: offset)
-                return position >= cycle.start && (cycle.nextStart.map { position < $0 } ?? true)
+                return periods.contains { cycle, asOf in
+                    if entry.isPlanned {
+                        let withinEnd = cycle.nextStart.map { entry.day < $0.day } ?? true
+                        return withinEnd && (selection == .current || entry.day >= cycle.firstDay)
+                    }
+                    return entry.day <= asOf && position >= cycle.start && (cycle.nextStart.map { position < $0 } ?? true)
+                }
             })
         }
+        if !filter.calendarMonthIDs.isEmpty {
+            return entries(kind: kind, categoryIDs: filter.categoryIDs, query: query, newestFirst: newestFirst,
+                           matching: { _, entry in filter.calendarMonthIDs.contains(String(entry.day.prefix(7))) })
+        }
         let days = filter.days
-        return entries(kind: kind, categoryID: filter.categoryID, query: query,
+        return entries(kind: kind, categoryIDs: filter.categoryIDs, query: query,
                        from: days.lowerBound, through: days.upperBound, newestFirst: newestFirst)
     }
-    func entries(month: LedgerMonth? = nil, kind: LedgerKind? = nil, categoryID: String? = nil,
+    func entries(month: LedgerMonth? = nil, kind: LedgerKind? = nil, categoryIDs: Set<String> = [],
                  query: String = "", from: Date? = nil, through: Date? = nil, newestFirst: Bool = true,
                  matching: (Int, LedgerEntry) -> Bool = { _, _ in true }) -> [LedgerEntry] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -295,7 +315,7 @@ final class LedgerStore: ObservableObject {
         let monthPrefix = month.map { $0.key + "-" }
         let matches = state.entries.enumerated().filter { offset, entry in
             matching(offset, entry) && (monthPrefix.map { entry.day.hasPrefix($0) } ?? true) && (kind == nil || entry.kind == kind) &&
-            (categoryID == nil || entry.categoryID == categoryID) &&
+            (categoryIDs.isEmpty || categoryIDs.contains(entry.categoryID)) &&
             (lower.map { entry.day >= $0 } ?? true) && (upper.map { entry.day <= $0 } ?? true) &&
             (query.isEmpty || entry.note.localizedCaseInsensitiveContains(query) ||
              category(entry.categoryID)?.name.localizedCaseInsensitiveContains(query) == true)
@@ -311,11 +331,15 @@ final class LedgerStore: ObservableObject {
         expenseCategories(entries: entries(month: month, newestFirst: false))
     }
     func expenseCategories(entries: [LedgerEntry]) -> [LedgerCategoryTotal] {
+        categoryTotals(for: .expense, entries: entries)
+    }
+
+    func categoryTotals(for kind: LedgerKind, entries: [LedgerEntry]) -> [LedgerCategoryTotal] {
         var amounts: [String: Decimal] = [:]
-        for entry in entries where entry.kind == .expense && !entry.isLoan && !entry.isPlanned {
+        for entry in entries where entry.kind == kind && !entry.isLoan && !entry.isPlanned {
             amounts[entry.categoryID, default: 0] += Decimal(entry.amount)
         }
-        return categories(.expense, includeArchived: true).compactMap { category -> LedgerCategoryTotal? in
+        return categories(kind, includeArchived: true).compactMap { category -> LedgerCategoryTotal? in
             guard let amount = amounts[category.id] else { return nil }
             return LedgerCategoryTotal(category: category, amount: amount)
         }.sorted { $0.amount == $1.amount ? $0.category.name < $1.category.name : $0.amount > $1.amount }

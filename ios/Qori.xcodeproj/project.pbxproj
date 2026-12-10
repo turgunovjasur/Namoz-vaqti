@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		B06100000000000000000002 /* bukhari-v1-boundaries.json in Resources */ = {isa = PBXBuildFile; fileRef = B06100000000000000000001 /* bukhari-v1-boundaries.json */; };
+		B06200000000000000000002 /* bukhari-chapters.json in Resources */ = {isa = PBXBuildFile; fileRef = B06200000000000000000001 /* bukhari-chapters.json */; };
 		AE1811000000000000000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AE1811000000000000000001 /* PrivacyInfo.xcprivacy */; };
 		AE1811000000000000000003 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AE1811000000000000000001 /* PrivacyInfo.xcprivacy */; };
 
@@ -30,12 +31,14 @@
 		3C0949271407DB52C2249C2E /* Qori/App/AppSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA2EEDCA5B7EDD1C9D03994 /* Qori/App/AppSettingsView.swift */; };
 		3DF8DC1794A61472687C1D83 /* AdviceNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44F2955A0F5A627FEEF727A2 /* AdviceNotifications.swift */; };
 		3E260D768310BA82A300036B /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29F5294C68A970A0ACFCDC70 /* Palette.swift */; };
+		EDE326DD7654E311AA400001 /* AppDayPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDE326DD7654E311AA400002 /* AppDayPicker.swift */; };
 		3C8AB7F07E83473DB611AB3F /* InputKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CED12C760C6C49F68CEBFE26 /* InputKeyboard.swift */; };
 		4345C28174DDB97A247BA0D2 /* AdviceDownloadButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81AAD3608C8AF874EB176725 /* AdviceDownloadButton.swift */; };
 		43ADE73EDC520F6E1F9CAFDB /* Views/ReminderListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9CD83DE4D5F0E9851E0D7BF /* Views/ReminderListView.swift */; };
 		43BC8C33DDD7E9FA17BEC0D9 /* Shared/Modules/AppModules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 403FA4AA2D0D95D5692AC948 /* Shared/Modules/AppModules.swift */; };
 		47C178072D9C92B002B14A64 /* AdviceCatalogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB850F1A85E102C300BEDC2A /* AdviceCatalogView.swift */; };
 		4A20F2612D6127BC25D97EE4 /* LedgerHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A44B7EC882F72F04E98DB20 /* LedgerHistoryView.swift */; };
+		3ECD7C9584FB465E88379711 /* LedgerFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3554849A06124E24BB2C9B7D /* LedgerFilterSheet.swift */; };
 		4FA401A01CE2A6EB4FFB1ED6 /* PrayerPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77238318CF0D41969297A884 /* PrayerPreferences.swift */; };
 		517D8C40292FC6B7972C48EB /* NasihatStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BA16DBB52C1D7F580FA10A5 /* NasihatStore.swift */; };
 		60C5B0ECF1CDADAE4B0BD1B9 /* Shared/Modules/DashboardWidgetContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A30DF72123C12D0FD3E11FA /* Shared/Modules/DashboardWidgetContent.swift */; };
@@ -127,6 +130,7 @@
 
 /* Begin PBXFileReference section */
 		B06100000000000000000001 /* bukhari-v1-boundaries.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "bukhari-v1-boundaries.json"; sourceTree = "<group>"; };
+		B06200000000000000000001 /* bukhari-chapters.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "bukhari-chapters.json"; sourceTree = "<group>"; };
 		AE1811000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = Shared/PrivacyInfo.xcprivacy; sourceTree = SOURCE_ROOT; };
 		00B5AD476BE00AB9690DE189 /* Services/ReminderPrayerTimes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/ReminderPrayerTimes.swift; sourceTree = "<group>"; };
 		035382BFE729165D2EED8633 /* surah-names.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "surah-names.txt"; sourceTree = "<group>"; };
@@ -139,6 +143,7 @@
 		215A0DDB22FD055651492035 /* ReaderSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSettings.swift; sourceTree = "<group>"; };
 		24B07F3DEA0381CA677302AB /* Views/ReminderSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/ReminderSettingsView.swift; sourceTree = "<group>"; };
 		29F5294C68A970A0ACFCDC70 /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
+		EDE326DD7654E311AA400002 /* AppDayPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDayPicker.swift; sourceTree = "<group>"; };
 		CED12C760C6C49F68CEBFE26 /* InputKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputKeyboard.swift; sourceTree = "<group>"; };
 		32C685503AF437D6A745C3A9 /* HisobView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HisobView.swift; sourceTree = "<group>"; };
 		34EABE02240B715E33FA2A84 /* ReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderView.swift; sourceTree = "<group>"; };
@@ -170,6 +175,7 @@
 		93556D2579A71F3EE258AA4D /* Qori.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Qori.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		93D074AC97637DAEACF9335E /* Tests/HisobUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/HisobUITests.swift; sourceTree = "<group>"; };
 		9A44B7EC882F72F04E98DB20 /* LedgerHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerHistoryView.swift; sourceTree = "<group>"; };
+		3554849A06124E24BB2C9B7D /* LedgerFilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerFilterSheet.swift; sourceTree = "<group>"; };
 		9AC3B5AD93CBC0305C62F78F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9BA16DBB52C1D7F580FA10A5 /* NasihatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NasihatStore.swift; sourceTree = "<group>"; };
 		9F320A1C2EFB181AC765851F /* PrayerWidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerWidgetSnapshot.swift; sourceTree = "<group>"; };
@@ -269,6 +275,7 @@
 			isa = PBXGroup;
 			children = (
 				29F5294C68A970A0ACFCDC70 /* Palette.swift */,
+				EDE326DD7654E311AA400002 /* AppDayPicker.swift */,
 				CED12C760C6C49F68CEBFE26 /* InputKeyboard.swift */,
 			);
 			path = DesignSystem;
@@ -423,6 +430,7 @@
 				32C685503AF437D6A745C3A9 /* HisobView.swift */,
 				664627787F96773A78B4A236 /* LedgerEntryEditor.swift */,
 				9A44B7EC882F72F04E98DB20 /* LedgerHistoryView.swift */,
+				3554849A06124E24BB2C9B7D /* LedgerFilterSheet.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -533,6 +541,7 @@
 			isa = PBXGroup;
 			children = (
 				B06100000000000000000001 /* bukhari-v1-boundaries.json */,
+				B06200000000000000000001 /* bukhari-chapters.json */,
 				D5D61E9A15814CE892A9E825 /* prayer-chime.wav */,
 				EA6012000000000000000001 /* Tajwid */,
 			);
@@ -661,6 +670,7 @@
 			files = (
 				AE1811000000000000000002 /* PrivacyInfo.xcprivacy in Resources */,
 				B06100000000000000000002 /* bukhari-v1-boundaries.json in Resources */,
+				B06200000000000000000002 /* bukhari-chapters.json in Resources */,
 				27343C8D6DD5BC2F002BD385 /* catalog.json in Resources */,
 				35ADD35531889D8B41B63951 /* quran-simple.txt in Resources */,
 				7739FC06C53453A98451F71D /* Assets.xcassets in Resources */,
@@ -703,6 +713,7 @@
 				FC7AC4DE73EC870780AD46C4 /* HisobView.swift in Sources */,
 				18A56625046C0FCF90D77BA4 /* LedgerEntryEditor.swift in Sources */,
 				4A20F2612D6127BC25D97EE4 /* LedgerHistoryView.swift in Sources */,
+				3ECD7C9584FB465E88379711 /* LedgerFilterSheet.swift in Sources */,
 				8AE2DC873CEA19B6EA83882F /* PrayerWidgetContent.swift in Sources */,
 				0B260B6D0245F2E3103D9044 /* PrayerWidgetSnapshot.swift in Sources */,
 				8B5795BC7518DCF284B6CC14 /* PrayerWidgetGalleryView.swift in Sources */,
@@ -727,6 +738,7 @@
 				912E7280C2C879DDEE427EB9 /* RecitationPlayer.swift in Sources */,
 				3169E0F915CC4CE2B53925A2 /* VirdNotifications.swift in Sources */,
 				3E260D768310BA82A300036B /* Palette.swift in Sources */,
+				EDE326DD7654E311AA400001 /* AppDayPicker.swift in Sources */,
 				3C8AB7F07E83473DB611AB3F /* InputKeyboard.swift in Sources */,
 				034546D52B1D3A4C36A36792 /* AdviceCard.swift in Sources */,
 				6F089F277C77C8C82A9DA041 /* AdvicePDFView.swift in Sources */,

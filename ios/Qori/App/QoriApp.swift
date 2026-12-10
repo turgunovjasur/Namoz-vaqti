@@ -322,7 +322,6 @@ struct QoriApp: App {
 
 #if DEBUG && targetEnvironment(simulator)
 private struct HisobHistoryPreview: View {
-    @State private var filter = LedgerFilter()
     @StateObject private var ledger: LedgerStore
 
     private let sampleLoans: Bool
@@ -359,7 +358,7 @@ private struct HisobHistoryPreview: View {
             if sampleLoans {
                 HisobView()
             } else {
-                NavigationStack { LedgerHistoryView(filter: $filter) }
+                NavigationStack { LedgerHistoryView(initial: ledger.defaultFilter) }
             }
         }.environmentObject(ledger)
     }

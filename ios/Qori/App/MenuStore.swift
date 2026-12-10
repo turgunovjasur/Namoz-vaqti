@@ -93,17 +93,20 @@ struct AppToolbarActions<Actions: View>: ToolbarContent {
     }
 }
 
-/// For sheets that show information or apply each choice immediately.
+struct SheetCloseButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Label("Yopish", systemImage: "xmark").labelStyle(.iconOnly).appIconTarget()
+        }
+    }
+}
+
 struct SheetCloseAction: ToolbarContent {
     let action: () -> Void
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .navigationBarTrailing) {
-            Button(action: action) {
-                Label("Yopish", systemImage: "xmark")
-                    .labelStyle(.iconOnly).appIconTarget()
-            }
-        }
+        ToolbarItem(placement: .cancellationAction) { SheetCloseButton(action: action) }
     }
 }
 
@@ -124,9 +127,16 @@ struct FormToolbarButton: View {
     }
 }
 
-extension View {
-    func formHeader(_ title: String) -> some View {
-        navigationTitle(title)
+private struct FormHeader: ViewModifier {
+    let title: String
+    let hasTrailingAction: Bool
+    @State private var width: CGFloat?
+    @ScaledMetric(relativeTo: .body) private var actionWidth: CGFloat = 60
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -135,9 +145,17 @@ extension View {
                         .foregroundStyle(Palette.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
+                        // Reserve matching space on both sides for the glass buttons and their insets.
+                        .frame(maxWidth: width.map { max(88, $0 - 2 * (hasTrailingAction ? actionWidth + 64 : 76)) })
                         .accessibilityAddTraits(.isHeader)
                 }
             }
+    }
+}
+
+extension View {
+    func formHeader(_ title: String, hasTrailingAction: Bool = true) -> some View {
+        modifier(FormHeader(title: title, hasTrailingAction: hasTrailingAction))
     }
 
     @ViewBuilder

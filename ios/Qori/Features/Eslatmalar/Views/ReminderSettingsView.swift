@@ -52,7 +52,7 @@ struct ReminderSettingsView: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        FormToolbarButton("Yopish") { dismiss() }.disabled(saving).accessibilityIdentifier("reminders.settings.close")
+                        SheetCloseButton { dismiss() }.disabled(saving).accessibilityIdentifier("reminders.settings.close")
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         FormToolbarButton("Saqlash") {

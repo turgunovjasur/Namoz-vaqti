@@ -8,6 +8,11 @@ struct AdviceCard: View {
     var onMarkRead: (() -> Void)? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
+            if advice.passage.isBookChapter, let chapter = advice.passage.chapter {
+                Text(chapter)
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Text(advice.passage.text)
                 .font(.system(.title3, design: .serif)).lineSpacing(7)
                 .foregroundStyle(Palette.ink).textSelection(.enabled)
@@ -17,7 +22,7 @@ struct AdviceCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label(advice.book.title, systemImage: "book").font(.headline)
                 Text(advice.book.author).font(.subheadline).foregroundStyle(.secondary)
-                Text(advice.passage.sourceCitation)
+                Text(advice.passage.isBookChapter ? "PDF sahifasi: \(advice.passage.pages)" : advice.passage.sourceCitation)
                     .font(.footnote).foregroundStyle(.secondary)
                 NavigationLink {
                     AdvicePDFView(book: advice.book, page: advice.passage.pageStart)

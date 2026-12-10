@@ -21,6 +21,7 @@ struct AdvicePassage: Codable, Identifiable, Equatable {
     var legacyIDs: [String]? = nil
     var hasChapter: Bool { chapter?.isEmpty == false }
     var isChapterNarration: Bool { kind == "narration" && hasChapter }
+    var isBookChapter: Bool { kind == "chapter" && hasChapter }
     var sourceCitation: String {
         let location = chapter.flatMap { $0.isEmpty ? nil : $0 } ?? "Hadis raqami: \(reference)"
         return "\(location) · PDF sahifasi: \(pages)"
@@ -58,7 +59,7 @@ struct AdviceCorpus: Codable {
         let usesKinds = passages.contains { $0.kind != nil }
         let order = passages.enumerated().compactMap { offset, passage -> (number: Int, offset: Int)? in
             if let number = passage.hadithNumber { return (number, offset) }
-            let eligible = usesKinds ? passage.isChapterNarration : passage.hasChapter
+            let eligible = usesKinds ? (passage.isChapterNarration || passage.isBookChapter) : passage.hasChapter
             return eligible ? (offset + 1, offset) : nil
         }
         self.hadiths = order.sorted { ($0.number, $0.offset) < ($1.number, $1.offset) }.map { passages[$0.offset] }

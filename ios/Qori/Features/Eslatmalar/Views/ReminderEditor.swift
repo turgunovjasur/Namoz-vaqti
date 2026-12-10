@@ -73,7 +73,7 @@ struct ReminderEditor: View {
                 .formHeader(isNew ? "Yangi eslatma" : "Tahrirlash")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        FormToolbarButton("Yopish") { dismiss() }.disabled(saving).accessibilityIdentifier("reminders.editor.close")
+                        SheetCloseButton { dismiss() }.disabled(saving).accessibilityIdentifier("reminders.editor.close")
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         FormToolbarButton("Saqlash") {
@@ -205,9 +205,9 @@ struct ReminderTimePicker: View {
                     .listRowBackground(Palette.card)
                 }
             }.groupedPageSpacing().scrollContentBackground(.hidden).background(Palette.paper)
-                .menuHeader("Vaqt")
+                .formHeader("Vaqt")
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Bekor qilish") { dismiss() }.accessibilityIdentifier("reminders.picker.close") }
+                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() }.accessibilityIdentifier("reminders.picker.close") }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Tanlash") { onSelect(draft); dismiss() }.bold().accessibilityIdentifier("reminders.picker.select")
                     }
@@ -225,6 +225,7 @@ struct ReminderWhenPicker: View {
     @State private var draft: PersonalReminder
     @State private var page: ReminderWhenPage?
     @State private var beforePage: PersonalReminder?
+    @State private var pickingDay = false
     @State private var daily = false
     private var manualDates: Set<String> { draft.selectedDates ?? [ReminderCalendar.key(Date())] }
     private var firstManualDay: Date {
@@ -256,17 +257,26 @@ struct ReminderWhenPicker: View {
                             Toggle("Har kuni", isOn: $daily)
                                 .padding(16).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
                                 .accessibilityIdentifier("reminders.when.daily")
-                            ReminderMonthGrid(initial: daily ? max(Date(), dailyStart) : firstManualDay,
-                                              selected: manualDates, dailyFrom: daily ? dailyStart : nil) { key in
-                                var dates = manualDates
-                                if dates.contains(key) { dates.remove(key) } else { dates.insert(key) }
-                                draft.selectedDates = dates
+                            if daily {
+                                AppCalendarGrid(date: max(Date(), dailyStart), calendar: ReminderCalendar.calendar,
+                                                minimum: ReminderCalendar.selectableDays.lowerBound,
+                                                maximum: ReminderCalendar.selectableDays.upperBound,
+                                                marked: { $0 >= dailyStart })
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("reminders.dailyPreview")
+                            } else {
+                                Button { pickingDay = true } label: {
+                                    Label("Sana qo‘shish", systemImage: "calendar.badge.plus")
+                                        .frame(maxWidth: .infinity, minHeight: AppControl.minimumHeight, alignment: .leading)
+                                        .padding(.horizontal, AppSpacing.pageInset)
+                                }.buttonStyle(.plain).foregroundStyle(Palette.green)
+                                    .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+                                    .accessibilityIdentifier("reminders.when.addDay")
                             }
-                            .id(daily)
                             let dates = manualDates.sorted()
                             if daily {
                                 Text(ReminderCalendar.calendar.isDateInToday(dailyStart)
-                                     ? "Bugundan boshlab har kuni" : ReminderMonthGrid.dateLabel(dailyStart) + " dan boshlab har kuni")
+                                     ? "Bugundan boshlab har kuni" : ReminderCalendar.fullDateLabel(dailyStart) + " dan boshlab har kuni")
                                     .font(.subheadline).foregroundStyle(.secondary)
                             } else if !dates.isEmpty {
                                 Text("Tanlangan sanalar (\(dates.count))").font(.subheadline.weight(.semibold))
@@ -274,13 +284,14 @@ struct ReminderWhenPicker: View {
                                 VStack(spacing: 0) {
                                     ForEach(dates, id: \.self) { key in
                                         if let date = ReminderCalendar.date(key) {
-                                            let label = ReminderMonthGrid.dateLabel(date)
+                                            let label = ReminderCalendar.fullDateLabel(date)
                                             HStack {
                                                 Text(label)
                                                 Spacer()
                                                 Button { draft.selectedDates = manualDates.subtracting([key]) } label: {
                                                     Image(systemName: "minus.circle").appIconTarget()
                                                 }.accessibilityLabel(label + " sanasini olib tashlash")
+                                                    .accessibilityIdentifier("reminders.removeDay." + key)
                                             }.padding(.leading, 16).padding(.trailing, 4)
                                         }
                                         if key != dates.last { Divider().padding(.leading, 16) }
@@ -293,22 +304,28 @@ struct ReminderWhenPicker: View {
                     }
                 }.padding(AppSpacing.pageInset)
             }.background(Palette.paper).foregroundStyle(Palette.ink)
-                .menuHeader(pageTitle)
+                .formHeader(pageTitle, hasTrailingAction: page != nil)
+                .sheet(isPresented: $pickingDay) {
+                    AppDayPicker(title: "Sana tanlash", date: firstManualDay, calendar: ReminderCalendar.calendar,
+                                 minimum: ReminderCalendar.selectableDays.lowerBound, maximum: ReminderCalendar.selectableDays.upperBound,
+                                 marked: { manualDates.contains(ReminderCalendar.key($0)) }) { day in
+                        draft.selectedDates = manualDates.union([ReminderCalendar.key(day)])
+                    }
+                }
                 .toolbar {
-                    if page != nil {
-                        ToolbarItem(placement: .cancellationAction) {
+                    ToolbarItem(placement: .cancellationAction) {
+                        if page != nil {
                             Button { cancelPage() } label: { Label("Orqaga", systemImage: "chevron.left") }
                                 .accessibilityIdentifier("reminders.when.back")
+                        } else {
+                            SheetCloseButton { dismiss() }.accessibilityIdentifier("reminders.picker.close")
                         }
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        if page != nil {
+                    if page != nil {
+                        ToolbarItem(placement: .confirmationAction) {
                             Button("Tanlash") { apply() }.bold()
                                 .disabled(page == .weekdays ? draft.weekdays.isEmpty : (!daily && manualDates.isEmpty))
                                 .accessibilityIdentifier("reminders.picker.select")
-                        } else {
-                            Button { dismiss() } label: { Image(systemName: "xmark") }
-                                .accessibilityLabel("Yopish").accessibilityIdentifier("reminders.picker.close")
                         }
                     }
                 }
@@ -386,66 +403,4 @@ struct ReminderWhenPicker: View {
         }
         onSelect(draft); dismiss()
     }
-}
-
-struct ReminderMonthGrid: View {
-    @State private var month: Date
-    let selected: Set<String>
-    let dailyFrom: Date?
-    let onSelect: (String) -> Void
-    init(initial: Date, selected: Set<String>, dailyFrom: Date? = nil, onSelect: @escaping (String) -> Void) {
-        _month = State(initialValue: ReminderCalendar.calendar.date(from: ReminderCalendar.calendar.dateComponents([.year, .month], from: initial))!)
-        self.dailyFrom = dailyFrom
-        self.selected = selected; self.onSelect = onSelect
-    }
-    var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Button { move(-1) } label: { Image(systemName: "chevron.left").appIconTarget() }
-                    .accessibilityIdentifier("reminders.calendar.previous").accessibilityLabel("Oldingi oy")
-                    .disabled(ReminderCalendar.key(month).hasPrefix("2000-01"))
-                Spacer(); Text(monthTitle).font(.headline); Spacer()
-                Button { move(1) } label: { Image(systemName: "chevron.right").appIconTarget() }
-                    .accessibilityIdentifier("reminders.calendar.next").accessibilityLabel("Keyingi oy")
-                    .disabled(ReminderCalendar.key(month).hasPrefix("2100-12"))
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
-                ForEach(ReminderCalendar.weekdays, id: \.0) { _, label in Text(label).font(.caption).foregroundStyle(.secondary) }
-                ForEach(0..<cellCount, id: \.self) { index in
-                    if index < offset { Color.clear.frame(height: AppControl.minimumHeight) }
-                    else {
-                        let day = ReminderCalendar.adding(index - offset, to: month)
-                        let key = ReminderCalendar.key(day)
-                        let isToday = ReminderCalendar.calendar.isDateInToday(day)
-                        let isSelected = dailyFrom.map { day >= $0 } ?? selected.contains(key)
-                        let number = Text("\(index - offset + 1)").font(.body.weight(isSelected ? .bold : .regular))
-                            .frame(maxWidth: .infinity, minHeight: AppControl.minimumHeight)
-                            .foregroundStyle(isSelected ? Color.white : (isToday ? Palette.green : Palette.ink))
-                            .background(isSelected ? Palette.buttonGreen : (isToday ? Palette.upcoming : .clear),
-                                        in: RoundedRectangle(cornerRadius: AppRadius.control))
-                        Group {
-                            if dailyFrom == nil {
-                                Button { onSelect(key) } label: { number }.buttonStyle(.plain)
-                            } else {
-                                number
-                            }
-                        }
-                        .accessibilityIdentifier("reminders.day." + key)
-                        .accessibilityLabel((isToday ? "Bugun, " : "") + Self.dateLabel(day))
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    }
-                }
-            }
-        }.padding(12).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
-    }
-    private var offset: Int { (ReminderCalendar.calendar.component(.weekday, from: month) + 5) % 7 }
-    private var cellCount: Int { offset + ReminderCalendar.calendar.range(of: .day, in: .month, for: month)!.count }
-    static func dateLabel(_ date: Date) -> String {
-        "\(ReminderCalendar.dayAndMonth(date)) \(ReminderCalendar.calendar.component(.year, from: date))"
-    }
-    private var monthTitle: String {
-        let f = DateFormatter(); f.locale = Locale(identifier: "uz_Latn_UZ"); f.timeZone = ReminderCalendar.calendar.timeZone; f.dateFormat = "LLLL yyyy"
-        return f.string(from: month).capitalized
-    }
-    private func move(_ value: Int) { month = ReminderCalendar.calendar.date(byAdding: .month, value: value, to: month)! }
 }

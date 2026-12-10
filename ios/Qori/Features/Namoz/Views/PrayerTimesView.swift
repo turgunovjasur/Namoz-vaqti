@@ -251,7 +251,7 @@ private struct RegionPicker: View {
             .groupedPageSpacing().scrollContentBackground(.hidden).background(Palette.paper)
             .scrollDismissesKeyboard(.interactively)
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Viloyat, tuman yoki shahar")
-            .menuHeader("Hududni tanlang")
+            .formHeader("Hududni tanlang", hasTrailingAction: false)
             .toolbar { SheetCloseAction { dismiss() } }
         }
     }

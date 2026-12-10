@@ -30,6 +30,10 @@ enum ReminderCalendar {
         let months = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"]
         return "\(calendar.component(.day, from: date))-\(months[calendar.component(.month, from: date) - 1])"
     }
+    static let selectableDays = date("2000-01-01")!...date("2100-12-31")!
+    static func fullDateLabel(_ date: Date) -> String {
+        "\(dayAndMonth(date)) \(calendar.component(.year, from: date))"
+    }
     static let weekdays: [(Int, String)] = [(2, "Du"), (3, "Se"), (4, "Ch"), (5, "Pa"), (6, "Ju"), (7, "Sh"), (1, "Ya")]
 }
 

@@ -63,7 +63,7 @@ struct AdviceCatalogView: View {
                         AdviceDownloadButton(book: book, offersSettings: !openedFromSettings)
                     }.padding(AppSpacing.pageInset)
                 }
-                .background(Palette.paper).menuHeader("Kitob haqida")
+                .background(Palette.paper).formHeader("Kitob haqida", hasTrailingAction: false)
                 .toolbar { SheetCloseAction { detail = nil } }
             }.presentationDetents([.large]).environmentObject(store)
         }

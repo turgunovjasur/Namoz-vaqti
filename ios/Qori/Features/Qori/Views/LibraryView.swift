@@ -108,7 +108,7 @@ struct LibraryView: View {
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Sura nomi yoki raqami")
-                    .menuHeader("Barcha suralar")
+                    .formHeader("Barcha suralar", hasTrailingAction: false)
                     .toolbar { SheetCloseAction { adding = false } }
                 }.tint(Palette.green)
             }

@@ -44,7 +44,7 @@ struct ReminderDetailView: View {
                         .foregroundStyle(.red).listRowBackground(Palette.card)
                 }
             }.groupedPageSpacing().scrollContentBackground(.hidden).background(Palette.paper)
-                .menuHeader("Eslatma")
+                .formHeader("Eslatma", hasTrailingAction: false)
                 .toolbar { SheetCloseAction { dismiss() } }
                 .sheet(isPresented: $edit, onDismiss: { if edited { dismiss() } }) {
                     ReminderEditor(item: current.reminder, onSaved: { edited = true })

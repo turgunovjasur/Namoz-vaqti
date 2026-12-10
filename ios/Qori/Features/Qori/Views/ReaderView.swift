@@ -571,11 +571,11 @@ struct ReaderView: View {
         let saved = bookmarks.contains(verse)
         return VStack(spacing: 8) {
             HStack {
+                SheetCloseButton { selectedIndex = nil }
+                Spacer()
                 Text("\(surahNames[verse.surahID] ?? readerTitle) · \(verse.id)-oyat").font(.headline)
                 Spacer()
-                Button { selectedIndex = nil } label: {
-                    Image(systemName: "xmark").appIconTarget()
-                }.accessibilityLabel("Yopish")
+                Color.clear.frame(width: AppControl.minimumHeight, height: 1)
             }
             Button {
                 bookmarks.save(verse)

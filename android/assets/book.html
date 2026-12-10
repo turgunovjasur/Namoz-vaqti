@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=4, user-scalable=yes">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; object-src 'none'">
+<title>Kitob</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#b9b9b9;overflow-anchor:none}
+.page{position:relative;width:100%;margin-bottom:5px;background:white;box-shadow:0 1px 3px #0005}
+img{display:block;width:100%;height:100%;object-fit:contain}
+</style></head><body><main></main>
+<script>
+'use strict';
+const opts=new URL(location.href).searchParams;
+const count=Number(opts.get('pages')), start=Number(opts.get('start'));
+const margin=Number(opts.get('ratio')), main=document.querySelector('main');
+function goToPage(number) {
+  const page=document.getElementById('p'+number);
+  if (page) page.scrollIntoView();
+}
+const cache=new IntersectionObserver(changes=>{
+  for (const change of changes) {
+    const page=change.target;
+    if (change.isIntersecting && !page.firstChild) {
+      const image=document.createElement('img');
+      image.alt=page.dataset.page+'-sahifa';
+      image.onload=()=>{page.style.aspectRatio=image.naturalWidth+' / '+image.naturalHeight;};
+      image.src='page/'+page.dataset.page+'.png?width='+Math.min(2200,Math.ceil(innerWidth*devicePixelRatio*1.35));
+      page.append(image);
+    } else if (!change.isIntersecting && page.firstChild) {
+      page.replaceChildren();
+    }
+  }
+},{rootMargin:'120% 0px'});
+for(let n=1;n<=count;n++){
+  const page=document.createElement('div');
+  page.className='page';page.id='p'+n;page.dataset.page=n;
+  page.style.aspectRatio='1 / '+margin;
+  main.append(page);cache.observe(page);
+}
+goToPage(start);
+let next;
+addEventListener('scroll',()=>{
+  clearTimeout(next);
+  next=setTimeout(()=>{
+    const visible=document.elementFromPoint(innerWidth/2,Math.min(40,innerHeight/3))?.closest('.page');
+    if(visible) Book.position(Number(visible.dataset.page));
+  },90);
+},{passive:true});
+</script></body></html>

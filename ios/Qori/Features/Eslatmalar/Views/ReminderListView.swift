@@ -53,7 +53,10 @@ struct ReminderListView: View {
             .sheet(item: $selected) { ReminderDetailView(occurrence: $0) }
             .sheet(isPresented: $showSettings) { ReminderSettingsView() }
             .sheet(isPresented: $pickingDate) {
-                ReminderBrowseDatePicker(initial: browsingDate ?? Date()) { browsingDate = $0 }
+                AppDayPicker(title: "Sana tanlash", date: browsingDate ?? Date(), calendar: ReminderCalendar.calendar,
+                             minimum: ReminderCalendar.selectableDays.lowerBound, maximum: ReminderCalendar.selectableDays.upperBound) {
+                    browsingDate = $0
+                }
             }
             .onChange(of: browsingDate) { prayers.browsingDay = $0 }
             .alert("Eslatmalar", isPresented: Binding(get: { store.error != nil && store.isAvailable }, set: { if !$0 { store.error = nil } })) {
@@ -288,35 +291,5 @@ struct ReminderListView: View {
     }
     private func message(_ text: String, symbol: String) -> some View {
         Label(text, systemImage: symbol).font(.footnote).foregroundStyle(.secondary)
-    }
-}
-
-private struct ReminderBrowseDatePicker: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var draft: Date
-    let onSelect: (Date) -> Void
-    init(initial: Date, onSelect: @escaping (Date) -> Void) {
-        _draft = State(initialValue: initial); self.onSelect = onSelect
-    }
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                ReminderMonthGrid(initial: draft, selected: [ReminderCalendar.key(draft)]) { key in
-                    if let date = ReminderCalendar.date(key) { draft = date }
-                }.padding(AppSpacing.pageInset)
-            }.background(Palette.paper).menuHeader("Sana tanlash")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Bekor qilish") { dismiss() }.accessibilityIdentifier("reminders.browse.cancel")
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Tanlash") { onSelect(draft); dismiss() }.fontWeight(.semibold)
-                            .accessibilityIdentifier("reminders.browse.select")
-                    }
-                }
-        }.tint(Palette.green)
-            .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(470), .large])
-            .presentationDragIndicator(.visible)
     }
 }

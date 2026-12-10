@@ -90,6 +90,19 @@ import Foundation
         now = date("2027-01-05")
         precondition(store.cycle(for: .current)?.id == "2027-01")
         let previous = LedgerFilter(paySelection: .month("2026-12"))
+        let separatedMonths = LedgerFilter(paySelection: .months(["2026-11", "2027-01"]))
+        let combined = store.entries(filter: separatedMonths)
+        let novemberEntries = store.entries(filter: LedgerFilter(paySelection: .month("2026-11")))
+        let januaryEntries = store.entries(filter: LedgerFilter(paySelection: .month("2027-01")))
+        precondition(Set(combined.map(\.id)) == Set((novemberEntries + januaryEntries).map(\.id)))
+        precondition(combined.count == novemberEntries.count + januaryEntries.count)
+        precondition(LedgerTotals(combined).income == 1_400_000_000)
+        var selectedCategories = separatedMonths
+        selectedCategories.categoryIDs = [LedgerCategory.salaryID, "expense.food"]
+        precondition(store.entries(filter: selectedCategories).map(\.id) ==
+                     combined.filter { selectedCategories.categoryIDs.contains($0.categoryID) }.map(\.id))
+        precondition(store.cycle(for: previous.paySelection)?.dateCaption == "5-dek 2026 – 4-yan 2027")
+        precondition(store.cycle(for: .current)?.dateCaption == "2027-yil 5-yanvardan boshlab")
         precondition(LedgerDate.key(store.closingBalance(for: previous).date) == "2027-01-04")
         let reopened = LedgerStore(directory: directory, clock: { now })
         precondition(reopened.periodMode == .salary && reopened.payCycles == store.payCycles)
@@ -107,6 +120,7 @@ import Foundation
         pay("2027-01", on: "2027-01-05", amount: "8000000")
         pay("2027-01", on: "2026-12-10", amount: "2000000")
         let january = LedgerFilter(paySelection: .month("2027-01"))
+        precondition(store.cycle(for: january.paySelection)?.displayTitle == "Yanvar oyligi · 2027")
         func checkJanuary(_ ledger: LedgerStore) {
             let history = ledger.historyEntries(filter: january)
             precondition(history.map(\.day) == ["2027-01-05", "2026-12-10"], "Both January payments must appear")
@@ -321,6 +335,18 @@ import Foundation
         check(store.saveEntry(kind: .expense, amount: "45000.50", categoryID: "expense.food", note: "Tushlik", date: today), "Expense saves")
         let expense = store.state.entries.last!
         check(store.saveEntry(kind: .expense, amount: "12000", categoryID: "expense.transport", note: "Avtobus", date: LedgerDate.date("2026-10-31")!), "Previous month saves")
+        let mealAndTransport = LedgerFilter(period: .range, start: LedgerDate.date("2026-10-31")!, end: today,
+                                            categoryIDs: ["expense.food", "expense.transport"])
+        let selectedEntries = store.entries(filter: mealAndTransport)
+        check(selectedEntries.count == 2 && LedgerTotals(selectedEntries).expense == 5_700_050, "Report sums both selected categories")
+        check(LedgerTotals(selectedEntries).income == 0 && store.expenseCategories(entries: selectedEntries).count == 2,
+              "Report totals and chart use the same category selection")
+        var alternateMonths = LedgerFilter(calendarMonthIDs: ["2026-10", "2026-12"])
+        check(store.entries(filter: alternateMonths).map(\.day) == ["2026-10-31"], "Skip months between two selected calendar months")
+        alternateMonths.categoryIDs = ["expense.food"]
+        check(store.entries(filter: alternateMonths).isEmpty, "Intersect month and category selections")
+        let shortRange = LedgerFilter(period: .range, start: LedgerDate.date("2026-12-01")!, end: LedgerDate.date("2026-12-15")!)
+        check(shortRange.reportPeriodTitle == "1–15 dek 2026", "Date summary shows both selected days")
         check(store.totals(month: november).income == 800_000_000, "Monthly income")
         check(store.totals(month: november).expense == 4_500_050, "Monthly expense excludes October")
         var filter = LedgerFilter(start: today, end: today)
@@ -337,19 +363,19 @@ import Foundation
         check(filter.period.differenceTitle == "Qoldiqdagi o‘zgarish" && filter.period.reportTitle == "Davr hisoboti", "Custom range totals name their period")
         filter.start = LedgerDate.date("2026-10-31")!
         check(store.entries(filter: filter).count == 3, "Range includes both boundary days")
-        filter.categoryID = "expense.food"
+        filter.categoryIDs = ["expense.food"]
         let food = store.entries(filter: filter, query: "TUSHLIK")
         check(LedgerTotals(food).expense == 4_500_050 && LedgerTotals(food).income == 0, "Sum exactly the filtered rows")
         check(store.expenseCategories(entries: food).first?.amount == 4_500_050, "Chart uses same filtered rows")
         filter.period = .day
         check(filter.period.differenceTitle == "Qoldiqdagi o‘zgarish" && filter.period.reportTitle == "Kun hisoboti", "Day totals name their period")
         check(store.entries(filter: filter).isEmpty, "Day and category apply together")
-        filter.categoryID = nil
+        filter.categoryIDs.removeAll()
         filter.shift(by: 1)
         check(LedgerDate.key(filter.start) == "2026-11-01", "Day navigation crosses month boundary")
         check(store.balance == 794_399_975, "Opening balance plus all signed entries")
         check(store.entries(month: november, query: "TUSHLIK").map(\.id) == [expense.id], "Case insensitive search")
-        check(store.entries(kind: .expense, categoryID: "expense.transport").count == 1, "Kind and category filters")
+        check(store.entries(kind: .expense, categoryIDs: ["expense.transport"]).count == 1, "Kind and category filters")
         check(store.entries(from: today, through: today).count == 2, "Inclusive day range")
         check(!store.saveEntry(kind: .expense, amount: "500", categoryID: "income.salary", note: "", date: today), "Reject mismatched category")
         check(!store.saveEntry(kind: .income, amount: "0", categoryID: "income.salary", note: "", date: today), "Reject zero")

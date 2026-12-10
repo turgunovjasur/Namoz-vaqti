@@ -1,6 +1,24 @@
 import XCTest
 
 final class ReminderUITests: XCTestCase {
+    private func dayButton(_ date: Date, in app: XCUIApplication) -> XCUIElement {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "uz_Latn_UZ")
+        formatter.timeZone = TimeZone(identifier: "Asia/Tashkent")
+        formatter.dateFormat = "d-MMMM"
+        return app.collectionViews.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", ", " + formatter.string(from: date))
+        ).firstMatch
+    }
+
+    private func addDay(_ date: Date, in app: XCUIApplication) {
+        app.buttons["reminders.when.addDay"].tap()
+        let day = dayButton(date, in: app)
+        if !day.exists { app.buttons["DatePicker.NextMonth"].tap() }
+        day.tap()
+        XCTAssertTrue(app.buttons["DatePicker.NextMonth"].waitForNonExistence(timeout: 3))
+    }
+
     func testKeyboardTransitionsKeepReminderDraft() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -150,15 +168,13 @@ final class ReminderUITests: XCTestCase {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Tashkent")!
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: Date())!
-        let f = DateFormatter(); f.calendar = calendar; f.timeZone = calendar.timeZone; f.dateFormat = "yyyy-MM-dd"
-        let day = app.buttons["reminders.day." + f.string(from: tomorrow)]
-        if !day.exists { app.buttons["reminders.calendar.next"].tap() }
-        day.tap(); app.buttons["reminders.picker.select"].tap()
+        addDay(tomorrow, in: app)
+        app.buttons["reminders.picker.select"].tap()
         app.buttons["reminders.save"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         capture(app, "Reminder-card-dates-today")
         XCTAssertTrue(row.label.contains("2 ta sana"), "Card uses the same short schedule heading as Qachon")
-        f.locale = Locale(identifier: "uz_Latn_UZ"); f.dateFormat = "MMMM"
+        let f = DateFormatter(); f.locale = Locale(identifier: "uz_Latn_UZ"); f.timeZone = calendar.timeZone; f.dateFormat = "MMMM"
         XCTAssertTrue(row.label.contains(f.string(from: tomorrow)), "Selected dates appear below the count")
         app.buttons["reminders.browse"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -183,17 +199,19 @@ final class ReminderUITests: XCTestCase {
         let headerTop = app.buttons["reminders.back"].frame.minY
         capture(app, "Eslatmalar-browser-final")
         dateButton.tap()
-        app.buttons["reminders.calendar.next"].tap()
+        app.buttons["DatePicker.NextMonth"].tap()
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Tashkent")!
         let visible = calendar.date(byAdding: .day, value: 3, to: Date())!
         let nextMonth = calendar.date(byAdding: .month, value: 1, to: visible)!
         let month = calendar.date(from: calendar.dateComponents([.year, .month], from: nextMonth))!
         let last = calendar.date(byAdding: .day, value: -1, to: calendar.date(byAdding: .month, value: 1, to: month)!)!
-        let f = DateFormatter(); f.calendar = calendar; f.timeZone = calendar.timeZone; f.dateFormat = "yyyy-MM-dd"
-        app.buttons["reminders.day." + f.string(from: last)].tap()
+        let lastDay = dayButton(last, in: app)
+        XCTAssertTrue(lastDay.isHittable)
+        XCTAssertLessThanOrEqual(lastDay.frame.maxY, app.frame.maxY)
         capture(app, "Eslatmalar-picker-final")
-        app.buttons["reminders.browse.select"].tap()
+        lastDay.tap()
+        XCTAssertTrue(app.navigationBars["Sana tanlash"].waitForNonExistence(timeout: 3))
         let selectedLabel = dateButton.label
         app.buttons["reminders.browse.next"].tap()
         XCTAssertNotEqual(dateButton.label, selectedLabel, "Next day crosses month/year boundary")
@@ -238,13 +256,11 @@ final class ReminderUITests: XCTestCase {
         let otherDay = calendar.date(byAdding: .day, value: 3, to: Date())!
         let f = DateFormatter(); f.calendar = calendar; f.timeZone = calendar.timeZone; f.dateFormat = "yyyy-MM-dd"
         let nextKey = f.string(from: nextDay), otherKey = f.string(from: otherDay)
-        app.buttons["reminders.day." + f.string(from: Date())].tap()
+        app.buttons["reminders.removeDay." + f.string(from: Date())].tap()
         XCTAssertTrue(app.buttons["reminders.picker.select"].exists,
-                      "Calendar remains open so more than one date can be selected")
+                      "The schedule can be edited until confirmed")
         XCTAssertFalse(app.buttons["reminders.picker.select"].isEnabled, "An empty date selection cannot be confirmed")
-        let day = app.buttons["reminders.day." + nextKey]
-        if !day.exists { app.buttons["reminders.calendar.next"].tap() }
-        XCTAssertTrue(day.waitForExistence(timeout: 5)); day.tap()
+        addDay(nextDay, in: app)
         app.buttons["reminders.picker.select"].tap()
         XCTAssertTrue(app.buttons["reminders.save"].waitForExistence(timeout: 5), "Date picker closes on confirmation")
         XCTAssertFalse(app.buttons["reminders.when"].label.contains("ta sana"), "One date has a date summary")
@@ -264,9 +280,7 @@ final class ReminderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["reminders.time"].label.contains("23:45"))
         app.buttons["reminders.when"].tap(); app.buttons["reminders.when.date"].tap()
         app.swipeUp()
-        let other = app.buttons["reminders.day." + otherKey]
-        if !other.exists { app.buttons["reminders.calendar.next"].tap() }
-        XCTAssertTrue(other.waitForExistence(timeout: 5)); other.tap()
+        addDay(otherDay, in: app)
         capture(app, "Eslatmalar-multiple-dates")
         app.buttons["reminders.picker.select"].tap()
         XCTAssertTrue(app.buttons["reminders.when"].label.contains("2 ta sana"))
@@ -282,13 +296,13 @@ final class ReminderUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Qachon"].isHittable, "The field name stays visible beside the summary")
         XCTAssertLessThan(app.buttons["reminders.when"].frame.height, 90, "Two-line summary stays compact")
         app.buttons["reminders.when"].tap(); app.buttons["reminders.when.date"].tap()
-        app.buttons["reminders.day." + otherKey].tap()
+        app.buttons["reminders.removeDay." + otherKey].tap()
         app.buttons["reminders.when.back"].tap()
         app.buttons["reminders.when.weekdays"].tap()
         app.buttons["reminders.when.back"].tap()
         app.buttons["reminders.when.date"].tap()
-        XCTAssertTrue(app.buttons["reminders.day." + nextKey].isSelected)
-        XCTAssertTrue(app.buttons["reminders.day." + otherKey].isSelected,
+        XCTAssertTrue(app.buttons["reminders.removeDay." + nextKey].exists)
+        XCTAssertTrue(app.buttons["reminders.removeDay." + otherKey].exists,
                       "Back preserves all previously selected dates")
         app.buttons["reminders.when.back"].tap()
         app.buttons["reminders.picker.close"].tap()
@@ -300,17 +314,13 @@ final class ReminderUITests: XCTestCase {
         app.buttons["reminders.when.date"].tap()
         let daily = app.switches["reminders.when.daily"]
         daily.tap()
-        let today = app.staticTexts["reminders.day." + f.string(from: Date())]
-        XCTAssertTrue(today.isSelected)
+        XCTAssertTrue(app.buttons["DatePicker.NextMonth"].exists)
         capture(app, "Sana-har-kuni")
-        app.buttons["reminders.calendar.next"].tap()
-        let nextMonth = calendar.date(byAdding: .month, value: 1, to: Date())!
-        let nextMonthDay = app.staticTexts["reminders.day." + f.string(from: nextMonth)]
-        XCTAssertTrue(nextMonthDay.isSelected)
+        app.buttons["DatePicker.NextMonth"].tap()
+        XCTAssertTrue(app.switches["reminders.when.daily"].exists)
         daily.tap()
-        XCTAssertTrue(day.isSelected)
-        if !other.exists { app.buttons["reminders.calendar.next"].tap() }
-        XCTAssertTrue(other.isSelected)
+        XCTAssertTrue(app.buttons["reminders.removeDay." + nextKey].exists)
+        XCTAssertTrue(app.buttons["reminders.removeDay." + otherKey].exists)
         daily.tap()
         app.buttons["reminders.picker.select"].tap()
         XCTAssertTrue(app.buttons["reminders.when"].label.contains("Har kuni"))
@@ -414,7 +424,6 @@ final class ReminderUITests: XCTestCase {
         app.swipeUp()
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Tashkent")!
-        let f = DateFormatter(); f.calendar = calendar; f.timeZone = calendar.timeZone; f.dateFormat = "yyyy-MM-dd"
         let today = Date()
         XCTAssertTrue(app.buttons["reminders.when"].label.contains("Bugun"))
         app.buttons["reminders.when"].tap()
@@ -439,18 +448,16 @@ final class ReminderUITests: XCTestCase {
         XCTAssertFalse(row.exists, "No occurrence before its start date")
         app.buttons["reminders.browse.next"].tap()
         let nextDay = calendar.date(byAdding: .day, value: 2, to: today)!
-        let nextKey = f.string(from: nextDay)
         dateButton.tap()
-        let nextCell = app.buttons["reminders.day." + nextKey]
-        if !nextCell.exists { app.buttons["reminders.calendar.next"].tap() }
-        nextCell.tap()
-        app.buttons["reminders.browse.cancel"].tap()
-        XCTAssertEqual(dateButton.label, initialLabel, "Cancel leaves the selected day unchanged")
+        app.buttons["DatePicker.NextMonth"].tap()
+        app.navigationBars["Sana tanlash"].buttons["Yopish"].tap()
+        XCTAssertEqual(dateButton.label, initialLabel, "Closing without choosing a day preserves the selected date")
         dateButton.tap()
-        if !nextCell.exists { app.buttons["reminders.calendar.next"].tap() }
-        nextCell.tap()
+        let nextCell = dayButton(nextDay, in: app)
+        if !nextCell.exists { app.buttons["DatePicker.NextMonth"].tap() }
         capture(app, "Eslatmalar-date-picker")
-        app.buttons["reminders.browse.select"].tap()
+        nextCell.tap()
+        XCTAssertTrue(app.navigationBars["Sana tanlash"].waitForNonExistence(timeout: 3))
         XCTAssertNotEqual(dateButton.label, initialLabel)
         XCTAssertTrue(row.exists, "Selected-date list includes repeating reminders")
         capture(app, "Eslatmalar-date-browser")

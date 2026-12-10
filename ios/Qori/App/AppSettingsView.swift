@@ -49,7 +49,7 @@ struct AppSettingsView: View {
             .background(Palette.paper)
             .formHeader("Sozlamalar")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { FormToolbarButton("Yopish") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     FormToolbarButton("Saqlash") { if menus.save(draft) { dismiss() } }
                         .bold().accessibilityIdentifier("menus.save")

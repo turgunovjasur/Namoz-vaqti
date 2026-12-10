@@ -109,12 +109,17 @@ struct LedgerPayCycle: Equatable, Identifiable {
     let lastDay: Date?
     var firstDay: String { start.day }
     var dateCaption: String {
-        guard let start = LedgerDate.date(firstDay) else { return firstDay }
-        if let end = lastDay, end >= start {
-            return LedgerFilter(period: .range, start: start, end: end).title
-        }
-        let sameYear = firstDay.prefix(4) == id.prefix(4)
-        return LedgerDate.label(firstDay, includeYear: !sameYear) + "dan boshlab"
+        guard let end = lastDay else { return LedgerDate.label(firstDay) + "dan boshlab" }
+        let last = LedgerDate.key(end)
+        if firstDay == last { return LedgerDate.label(firstDay) }
+        return LedgerDate.shortLabel(firstDay, includeYear: firstDay.prefix(4) != last.prefix(4))
+            + " – " + LedgerDate.shortLabel(last, includeYear: true)
+    }
+    var displayTitle: String {
+        guard let date = LedgerDate.date(id + "-01") else { return id }
+        let month = LedgerMonth(date)
+        let name = LedgerMonth.names[month.month - 1] + " oyligi"
+        return firstDay.prefix(4) == id.prefix(4) ? name : name + " · " + String(month.year)
     }
     var title: String {
         guard let date = LedgerDate.date(id + "-01") else { return id }
@@ -124,7 +129,12 @@ struct LedgerPayCycle: Equatable, Identifiable {
 }
 
 enum LedgerPaySelection: Hashable {
-    case current, month(String)
+    case current, month(String), months(Set<String>)
+
+    var multipleMonths: Set<String>? {
+        if case .months(let ids) = self { return ids }
+        return nil
+    }
 }
 
 struct LedgerTotals {
@@ -223,14 +233,30 @@ struct LedgerFilter {
     var period: LedgerPeriod = .month
     var start = Date()
     var end = Date()
-    var categoryID: String?
+    var categoryIDs: Set<String> = []
     var paySelection: LedgerPaySelection?
+    var calendarMonthIDs: Set<String> = []
+
+    var hasMultipleMonths: Bool { paySelection?.multipleMonths != nil || calendarMonthIDs.count > 1 }
 
     var showsRecentEntries: Bool { paySelection != nil || (period == .month && LedgerMonth(start) == LedgerMonth()) }
     var differenceTitle: String { period.differenceTitle }
-    var reportTitle: String { paySelection == nil ? period.reportTitle : "Davr hisoboti" }
+    var reportTitle: String { paySelection == nil && !hasMultipleMonths ? period.reportTitle : "Davr hisoboti" }
+
+    var reportPeriodTitle: String {
+        guard paySelection == nil, period == .range else { return title }
+        let first = LedgerDate.key(start), last = LedgerDate.key(end)
+        let through = LedgerDate.shortLabel(last, includeYear: true)
+        if first == last { return through }
+        if first.prefix(7) == last.prefix(7) {
+            let day = LedgerDate.calendar.component(.day, from: start)
+            return "\(day)–" + through.replacingOccurrences(of: "-", with: " ")
+        }
+        return LedgerDate.shortLabel(first, includeYear: first.prefix(4) != last.prefix(4)) + " – " + through
+    }
 
     var title: String {
+        if hasMultipleMonths { return "\(paySelection?.multipleMonths?.count ?? calendarMonthIDs.count) ta oylik tanlangan" }
         let month = LedgerMonth(start)
         switch period {
         case .all: return period.rawValue
@@ -287,6 +313,13 @@ enum LedgerDate {
               let date = calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)),
               self.key(date) == key else { return nil }
         return date
+    }
+    static func shortLabel(_ day: String, includeYear: Bool) -> String {
+        guard let date = date(day) else { return day }
+        let parts = calendar.dateComponents([.day, .month, .year], from: date)
+        let names = ["yan", "fev", "mar", "apr", "may", "iyun", "iyul", "avg", "sen", "okt", "noy", "dek"]
+        let text = "\(parts.day!)-\(names[parts.month! - 1])"
+        return includeYear ? text + " " + String(parts.year!) : text
     }
     static func label(_ day: String, includeYear: Bool = true) -> String {
         guard let date = date(day) else { return day }

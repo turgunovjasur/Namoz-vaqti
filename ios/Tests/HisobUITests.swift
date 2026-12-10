@@ -13,7 +13,30 @@ final class HisobUITests: XCTestCase {
         amount.tap()
         amount.typeText("1500000")
         app.buttons["hisob.dismissKeyboard"].tap()
-        app.switches["hisob.plan"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let dateSection = app.buttons["hisob.expenseDateDisclosure"]
+        let planning = app.switches["hisob.plan"].firstMatch
+        XCTAssertFalse(planning.exists)
+        dateSection.tap()
+        XCTAssertEqual(planning.value as? String, "0")
+        XCTAssertTrue(app.buttons["Chiqim sanasi"].exists)
+        capture(app, "Sana-rejalashtirish-ochirilgan")
+        let toggle = planning.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
+        toggle.tap()
+        let plannedDate = app.buttons["Rejadagi to‘lov sanasi"]
+        plannedDate.tap()
+        XCTAssertTrue(app.navigationBars["Rejadagi to‘lov sanasi"].buttons["Yopish"].exists)
+        XCTAssertFalse(app.buttons["Tanlash"].exists)
+        app.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", 24-")).firstMatch.tap()
+        let selectedDate = plannedDate.value as? String
+        XCTAssertTrue(selectedDate?.contains("24-") == true)
+        toggle.tap()
+        XCTAssertEqual(app.buttons["Chiqim sanasi"].value as? String, selectedDate)
+        toggle.tap()
+        capture(app, "Sana-rejalashtirish-yoqilgan")
+        dateSection.tap()
+        XCTAssertFalse(planning.exists)
+        XCTAssertEqual(dateSection.label, "Rejadagi to‘lov sanasi")
+        XCTAssertEqual(dateSection.value as? String, selectedDate)
         app.buttons["hisob.save"].tap()
         app.buttons["hisob.plannedHistory"].tap()
         let plannedTotal = app.descendants(matching: .any)["hisob.plannedTotal"].firstMatch
@@ -46,6 +69,14 @@ final class HisobUITests: XCTestCase {
         amount.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         amount.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "1300000")
         app.buttons["hisob.dismissKeyboard"].tap()
+        let paymentDate = app.buttons["To‘langan sana"]
+        paymentDate.tap()
+        let paymentHeader = app.navigationBars["To‘langan sana"]
+        XCTAssertTrue(paymentHeader.buttons["Yopish"].isHittable)
+        paymentHeader.buttons["Yopish"].tap()
+        paymentDate.tap()
+        app.collectionViews.buttons.matching(NSPredicate(format: "selected == true")).firstMatch.tap()
+        XCTAssertTrue(paymentHeader.waitForNonExistence(timeout: 3))
         app.buttons["hisob.confirmPlanned"].tap()
         let paid = app.buttons.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Kommunal", "1 300 000")).firstMatch
         XCTAssertTrue(paid.waitForExistence(timeout: 5))
@@ -162,16 +193,18 @@ final class HisobUITests: XCTestCase {
         app.typeText("Test")
         XCTAssertEqual(note.value as? String, "Test")
         XCTAssertEqual(amount.value as? String, "45 000")
-        let date = app.buttons["Sana"]
-        let originalDate = date.value as? String
-        date.tap()
+        let dateSection = app.buttons["hisob.expenseDateDisclosure"]
+        let originalDate = dateSection.value as? String
+        dateSection.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
+        let date = app.buttons["Chiqim sanasi"]
+        date.tap()
         let nextMonth = app.buttons["DatePicker.NextMonth"]
         let days = app.collectionViews.buttons
         let selected = days.matching(NSPredicate(format: "selected == true")).firstMatch
         XCTAssertTrue(selected.waitForExistence(timeout: 3))
+        capture(app, "Hisob-chiqim-kalendari")
         selected.tap()
-        app.buttons["Tanlash"].tap()
         XCTAssertTrue(nextMonth.waitForNonExistence(timeout: 3))
         XCTAssertEqual(date.value as? String, originalDate)
         date.tap()
@@ -180,7 +213,6 @@ final class HisobUITests: XCTestCase {
         let twelfth = days.matching(NSPredicate(format: "label CONTAINS %@", ", 12-")).firstMatch
         XCTAssertTrue(twelfth.waitForExistence(timeout: 3))
         twelfth.tap()
-        app.buttons["Tanlash"].tap()
         XCTAssertTrue(nextMonth.waitForNonExistence(timeout: 3))
         XCTAssertEqual(monthAndYear?.count, 2)
         if let month = monthAndYear?.first, let year = monthAndYear?.last {
@@ -188,6 +220,164 @@ final class HisobUITests: XCTestCase {
         }
         XCTAssertEqual(note.value as? String, "Test")
         app.buttons["Yopish"].tap()
+    }
+
+    func testBalanceColumnAndOverviewMonthInfo() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["Hisob"].tap()
+        let balance = app.staticTexts["hisob.balance"]
+        let planned = app.staticTexts["hisob.plannedAmount"]
+        XCTAssertTrue(planned.waitForExistence(timeout: 5))
+        XCTAssertEqual(balance.frame.minX, planned.frame.minX, accuracy: 1)
+        capture(app, "Hisob-summalar")
+        let period = app.staticTexts["hisob.month"]
+        let initialMonth = period.label
+        XCTAssertFalse(app.buttons["hisob.month"].exists)
+        period.tap()
+        XCTAssertFalse(app.navigationBars["Filtrlar"].exists)
+        XCTAssertEqual(period.label, initialMonth)
+
+        let amounts = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "+", "−"))
+        let overviewAmounts = amounts.allElementsBoundByIndex.map(\.label)
+        app.buttons["Yozuvlar tarixi"].tap()
+        XCTAssertTrue(app.navigationBars["Yozuvlar tarixi"].waitForExistence(timeout: 5))
+        XCTAssertTrue(period.waitForNonExistence(timeout: 5))
+        app.buttons["hisob.historyFilters"].tap()
+        let header = app.navigationBars["Filtrlar"]
+        XCTAssertTrue(header.waitForExistence(timeout: 3))
+        let reset = header.buttons["Tozalash"]
+        let apply = header.buttons["Qo‘llash"]
+        let title = header.staticTexts["Filtrlar"].firstMatch
+        XCTAssertTrue(reset.exists && apply.isHittable)
+        XCTAssertLessThan(reset.frame.maxX, title.frame.minX)
+        XCTAssertGreaterThan(apply.frame.minX, title.frame.maxX)
+        XCTAssertEqual(app.buttons.matching(identifier: "Qo‘llash").count, 1)
+        let category = app.buttons["hisob.chooseFilterCategory"]
+        XCTAssertTrue(category.waitForExistence(timeout: 3))
+        category.tap()
+        app.buttons["hisob.filterCategory.expense.food"].tap()
+        app.buttons["Qo‘llash"].tap()
+        XCTAssertTrue(app.buttons["Filtrlarni tozalash: Ovqat"].exists)
+        app.navigationBars["Yozuvlar tarixi"].buttons.firstMatch.tap()
+        XCTAssertEqual(amounts.allElementsBoundByIndex.map(\.label), overviewAmounts)
+        period.tap()
+        XCTAssertFalse(header.exists)
+        XCTAssertEqual(period.label, initialMonth)
+    }
+
+    func testHistoryToolbarFiltersMultipleCategories() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans"]
+        app.launch()
+        app.buttons["Yozuvlar tarixi"].tap()
+
+        let filters = app.buttons["hisob.historyFilters"]
+        let category = app.buttons["hisob.chooseFilterCategory"]
+        let food = app.buttons["hisob.filterCategory.expense.food"]
+        let transport = app.buttons["hisob.filterCategory.expense.transport"]
+        let salary = app.buttons["hisob.filterCategory.income.salary"]
+        let apply = app.buttons["Qo‘llash"]
+
+        filters.tap()
+        category.tap()
+        food.tap()
+        transport.tap()
+        XCTAssertTrue(food.isSelected && transport.isSelected)
+        capture(app, "Tarix-davr-kategoriyalari")
+        apply.tap()
+        let chip = app.buttons["Filtrlarni tozalash: 2 ta kategoriya"]
+        XCTAssertTrue(chip.exists)
+        let emptyCard = app.otherElements["hisob.historyEmpty"]
+        XCTAssertTrue(emptyCard.exists)
+        XCTAssertGreaterThanOrEqual(emptyCard.frame.minY - chip.frame.maxY, 11.5)
+        capture(app, "Tarix-bosh-natija-oraliq")
+
+        filters.tap()
+        app.buttons["hisob.choosePeriod"].tap()
+        app.buttons["Barcha davrlar"].tap()
+        category.tap()
+        XCTAssertTrue(food.isSelected && transport.isSelected)
+        capture(app, "Tarix-filtr-kategoriyalari")
+        transport.tap()
+        salary.tap()
+        category.tap()
+        app.buttons["hisob.direction"].tap()
+        app.buttons["Chiqim"].tap()
+        XCTAssertFalse(app.buttons["Kirim"].exists)
+        XCTAssertEqual(app.buttons["hisob.direction"].value as? String, "Chiqim")
+        category.tap()
+        XCTAssertTrue(food.isSelected)
+        XCTAssertFalse(transport.isSelected)
+        XCTAssertFalse(salary.exists)
+        apply.tap()
+        XCTAssertTrue(app.buttons["Filtrlarni tozalash: Barcha davrlar · Chiqim · Ovqat"].exists)
+
+        filters.tap()
+        category.tap()
+        XCTAssertTrue(food.isSelected)
+        XCTAssertFalse(transport.isSelected)
+        XCTAssertFalse(salary.exists)
+        app.buttons["Tozalash"].tap()
+        XCTAssertTrue(app.navigationBars["Filtrlar"].waitForNonExistence(timeout: 3))
+        filters.tap()
+        category.tap()
+        XCTAssertTrue(app.buttons["hisob.filterCategory.all"].isSelected)
+        XCTAssertFalse(food.isSelected)
+        apply.tap()
+    }
+
+    func testReportCategorySelectionKeepsSharesAndShowsMatchingEntries() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans"]
+        app.launch()
+
+        func add(_ amount: String, note: String, category: String? = nil) {
+            app.buttons["hisob.add"].tap()
+            if let category {
+                app.buttons["hisob.categoryPicker"].tap()
+                app.buttons[category].tap()
+            }
+            let field = app.textFields["hisob.amount"]
+            field.tap()
+            field.typeText(amount)
+            let noteField = app.textFields["Izoh"].exists ? app.textFields["Izoh"] : app.textViews["Izoh"]
+            noteField.tap()
+            noteField.typeText(note)
+            app.buttons["hisob.save"].tap()
+        }
+        add("75000", note: "Tushlik sinovi")
+        add("25000", note: "Avtobus sinovi", category: "Transport")
+
+        app.buttons["Oy hisoboti"].tap()
+        XCTAssertFalse(app.buttons["Hisobot filtrlari"].exists)
+        XCTAssertTrue(app.buttons["Hisobotni ulashish"].exists)
+        let food = app.buttons["hisob.reportCategory.expense.food"]
+        let transport = app.buttons["hisob.reportCategory.expense.transport"]
+        let amount = app.staticTexts["hisob.reportCategoryAmount"]
+        let lunch = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tushlik sinovi")).firstMatch
+        let bus = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Avtobus sinovi")).firstMatch
+        XCTAssertTrue(food.isSelected)
+        XCTAssertEqual(amount.label, "75 000 so‘m")
+        XCTAssertTrue(lunch.exists)
+        XCTAssertFalse(bus.exists)
+        transport.tap()
+        XCTAssertTrue(transport.isSelected)
+        XCTAssertEqual(food.value as? String, "75%")
+        XCTAssertEqual(transport.value as? String, "25%")
+        XCTAssertEqual(amount.label, "25 000 so‘m")
+        XCTAssertTrue(bus.exists)
+        XCTAssertFalse(lunch.exists)
+        capture(app, "Hisobot-Transport")
+        app.buttons["hisob.reportDirection.income"].tap()
+        XCTAssertTrue(app.staticTexts["Bu davrda kirim yo‘q."].exists)
+        XCTAssertFalse(transport.exists)
+        app.buttons["hisob.reportDirection.expense"].tap()
+        XCTAssertTrue(food.isSelected)
+        XCTAssertTrue(lunch.exists)
     }
 
     func testHistorySearchOpensAndRestoresList() {
@@ -208,15 +398,23 @@ final class HisobUITests: XCTestCase {
         XCTAssertLessThan(income.frame.midY, expense.frame.midY)
         XCTAssertLessThan(count.frame.maxY, income.frame.minY)
         app.buttons["hisob.historyFilters"].tap()
-        app.segmentedControls.buttons["Chiqim"].tap()
+        app.buttons["hisob.direction"].tap()
+        app.buttons["Chiqim"].tap()
+        XCTAssertFalse(app.buttons["Kirim"].exists)
+        XCTAssertEqual(app.buttons["hisob.direction"].value as? String, "Chiqim")
+        app.buttons["hisob.entryType"].tap()
         app.buttons["Rejalashtirilgan"].tap()
+        XCTAssertFalse(app.buttons["Oddiy"].exists)
+        XCTAssertEqual(app.buttons["hisob.entryType"].value as? String, "Rejalashtirilgan")
         capture(app, "Rejalashtirilgan-filtr-oynasi")
-        app.buttons["hisob.showResults"].tap()
+        app.navigationBars["Filtrlar"].buttons["Qo‘llash"].tap()
         capture(app, "Yozuvlar-tarixi-filtr-bilan")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Filtrlarni tozalash:")).firstMatch.tap()
         XCTAssertEqual(count.label, originalCount)
         app.buttons["hisob.search"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(field.frame.width, app.frame.width * 0.60)
+        capture(app, "Hisob-qidiruv-maydoni")
         let query = UUID().uuidString
         field.typeText(query + "\n")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
@@ -258,10 +456,10 @@ final class HisobUITests: XCTestCase {
         XCTAssertFalse(app.buttons["hisob.openLoans"].exists)
         app.buttons["Yozuvlar tarixi"].tap()
         XCTAssertFalse(app.buttons["hisob.openLoans"].exists)
-        showSampleLoanMonth(app)
-        let ali = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Ali")).firstMatch
-        let workshop = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Ustaxona uchun qarz")).firstMatch
-        let dilnoza = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Dilnoza")).firstMatch
+        showAllSampleLoans(app)
+        let ali = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ali")).firstMatch
+        let workshop = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ustaxona uchun qarz")).firstMatch
+        let dilnoza = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Dilnoza")).firstMatch
         XCTAssertTrue(ali.waitForExistence(timeout: 5))
         XCTAssertTrue(ali.label.contains("Qisman yopilgan"))
         XCTAssertTrue(workshop.label.contains("Ochiq"))
@@ -302,11 +500,11 @@ final class HisobUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["hisob.total.income"].label, "0 so‘m")
     }
 
-    private func showSampleLoanMonth(_ app: XCUIApplication) {
-        // The sample loans were created seven days ago.
-        if Calendar.current.component(.day, from: Date()) <= 7 {
-            app.buttons["Oldingi oy"].tap()
-        }
+    private func showAllSampleLoans(_ app: XCUIApplication) {
+        app.buttons["hisob.historyFilters"].tap()
+        app.buttons["hisob.choosePeriod"].tap()
+        app.buttons["Barcha davrlar"].tap()
+        app.buttons["Qo‘llash"].tap()
     }
 
     func testOpenLoansWithLargeText() {
@@ -317,7 +515,7 @@ final class HisobUITests: XCTestCase {
         let history = app.buttons["Yozuvlar tarixi"]
         for _ in 0..<6 where !history.isHittable { app.swipeUp() }
         history.tap()
-        showSampleLoanMonth(app)
+        showAllSampleLoans(app)
         let first = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ali")).firstMatch
         for _ in 0..<6 where !first.exists || !first.isHittable { app.swipeUp() }
         XCTAssertTrue(first.isHittable)
@@ -502,11 +700,9 @@ final class HisobUITests: XCTestCase {
         app.buttons["hisob.period.salary"].tap()
         app.buttons["Saqlash"].tap()
 
-        let period = app.buttons["hisob.month"]
-        period.tap()
-        XCTAssertTrue(app.buttons["hisob.choosePeriod"].label.contains("Oylik hali kiritilmagan"))
-        XCTAssertFalse(app.segmentedControls["Hisob davri"].exists)
-        app.buttons["Bekor qilish"].tap()
+        let period = app.descendants(matching: .any).matching(identifier: "hisob.month").firstMatch
+        XCTAssertTrue(period.isEnabled)
+        XCTAssertEqual(period.value as? String, "Birinchi oylik tushumini kiriting")
 
         app.buttons["hisob.add"].tap()
         app.buttons["Kirim"].tap()
@@ -528,41 +724,69 @@ final class HisobUITests: XCTestCase {
         previous.tap()
         XCTAssertNotEqual(period.label, month)
         let balance = app.staticTexts["hisob.balance"]
-        // The fixture carries 25 000 so‘m from before payday.
-        XCTAssertEqual(balance.label, "1 025 000 so‘m")
+        // The fixture includes a 50 000 so‘m repayment recorded before the first salary.
+        XCTAssertEqual(balance.label, "1 075 000 so‘m")
         app.buttons["Umumiy qoldiq qanday hisoblanadi?"].tap()
         XCTAssertTrue(app.navigationBars["Umumiy qoldiq"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["1 025 000 so‘m"].exists)
+        XCTAssertTrue(app.staticTexts["1 075 000 so‘m"].exists)
         app.buttons["Yopish"].tap()
         XCTAssertFalse(previous.exists)
         next.tap()
         XCTAssertEqual(period.label, month)
         XCTAssertEqual(balance.label, "11 075 000 so‘m")
         XCTAssertFalse(next.exists)
+        XCTAssertFalse(app.buttons["hisob.month"].exists)
         period.tap()
-        let row = app.buttons["hisob.choosePeriod"]
-        XCTAssertTrue(row.label.contains(month))
-        XCTAssertTrue(row.label.contains("dan boshlab"))
-        capture(app, "Hisob-oylik-davri-filtri")
-        app.buttons["Bekor qilish"].tap()
+        let header = app.navigationBars["Filtrlar"]
+        XCTAssertFalse(header.exists)
+        XCTAssertEqual(period.label, month)
+        previous.tap()
+        XCTAssertGreaterThanOrEqual(next.frame.width, 48)
+        XCTAssertGreaterThanOrEqual(next.frame.height, 48)
+        next.tap()
+
+        app.buttons["Yozuvlar tarixi"].tap()
+        func openHistoryMonths() {
+            app.buttons["hisob.historyFilters"].tap()
+            app.buttons["hisob.choosePeriod"].tap()
+            app.buttons["Oylik"].tap()
+        }
+        openHistoryMonths()
+        let cycleRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "hisob.salaryPeriod."))
+        XCTAssertEqual(cycleRows.count, 2)
+        let latest = cycleRows.element(boundBy: 0)
+        let older = cycleRows.element(boundBy: 1)
+        XCTAssertTrue(latest.isSelected)
+        XCTAssertTrue(latest.label.contains(month))
+        XCTAssertTrue(latest.label.contains("dan boshlab"))
+        older.tap()
+        XCTAssertFalse(older.exists)
+        let grabber = header.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -8))
+        grabber.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)),
+                      withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(header.waitForNonExistence(timeout: 3))
+        openHistoryMonths()
+        XCTAssertTrue(latest.isSelected)
+        XCTAssertTrue(app.buttons["hisob.chooseFilterCategory"].exists)
+        header.buttons["Tozalash"].tap()
+        XCTAssertTrue(header.waitForNonExistence(timeout: 3))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
 
         app.buttons["Davr hisoboti"].tap()
-        period.tap()
-        row.tap()
-        app.buttons["Kalendar sanalarini tanlash"].tap()
-        app.buttons["Qo‘llash"].tap()
-        XCTAssertTrue(app.navigationBars["Oy hisoboti"].exists)
-        XCTAssertNotEqual(period.label, month)
-        app.navigationBars["Oy hisoboti"].buttons.firstMatch.tap()
+        let reportPeriod = app.staticTexts["hisob.reportPeriod"]
+        XCTAssertTrue(reportPeriod.label.hasPrefix(month))
+        XCTAssertFalse(app.buttons["Hisobot filtrlari"].exists)
+        app.navigationBars["Davr hisoboti"].buttons.firstMatch.tap()
         XCTAssertEqual(period.label, month)
 
         app.buttons["hisob.add"].tap()
         app.textFields["hisob.amount"].tap()
         app.typeText("2000000")
-        app.buttons["Sana"].tap()
+        app.buttons["hisob.expenseDateDisclosure"].tap()
+        app.buttons["Chiqim sanasi"].tap()
         app.buttons["DatePicker.NextMonth"].tap()
         app.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", 2-")).firstMatch.tap()
-        app.buttons["Tanlash"].tap()
         app.buttons["hisob.save"].tap()
         next.tap()
         XCTAssertNotEqual(period.label, month)
@@ -578,12 +802,17 @@ final class HisobUITests: XCTestCase {
         app.buttons["Sana"].tap()
         app.buttons["DatePicker.NextMonth"].tap()
         app.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", 5-")).firstMatch.tap()
-        app.buttons["Tanlash"].tap()
         app.buttons["hisob.save"].tap()
         XCTAssertTrue(app.staticTexts["−2 000 000"].exists)
         next.tap()
         XCTAssertTrue(period.label.contains("oyligi"))
         XCTAssertTrue(app.staticTexts["+8 000 000"].exists)
+
+        let nextSalaryMonth = period.label
+        app.buttons["Davr hisoboti"].tap()
+        XCTAssertTrue(reportPeriod.label.hasPrefix(nextSalaryMonth))
+        app.buttons["hisob.reportDirection.income"].tap()
+        XCTAssertEqual(app.staticTexts["hisob.reportCategoryAmount"].label, "8 000 000 so‘m")
     }
 
     func testPeriodFilterAndIndependentHistoryKinds() {
@@ -591,96 +820,100 @@ final class HisobUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-previewOpenLoans"]
         app.launch()
-        let period = app.buttons["hisob.month"]
+        let period = app.descendants(matching: .any).matching(identifier: "hisob.month").firstMatch
         let currentMonth = period.label
         app.buttons["Oldingi oy"].tap()
         let previousMonth = period.label
         XCTAssertNotEqual(previousMonth, currentMonth)
+        period.tap()
+        XCTAssertFalse(app.navigationBars["Filtrlar"].exists)
+        XCTAssertEqual(period.label, previousMonth)
         app.buttons["Yozuvlar tarixi"].tap()
         XCTAssertTrue(app.navigationBars["Yozuvlar tarixi"].waitForExistence(timeout: 5))
-        let singleSelector = NSPredicate { _, _ in app.buttons.matching(identifier: "hisob.month").count == 1 }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: singleSelector, object: app)], timeout: 5), .completed)
-        XCTAssertEqual(period.label, previousMonth)
+        XCTAssertFalse(period.exists)
         let filters = app.buttons["hisob.historyFilters"]
+        let periodField = app.buttons["hisob.choosePeriod"]
+        func openHistoryPeriod() {
+            filters.tap()
+            periodField.tap()
+        }
         filters.tap()
-        app.buttons["hisob.historyPeriod"].tap()
+        XCTAssertEqual(periodField.value as? String, currentMonth)
+        periodField.tap()
         app.buttons["Barcha davrlar"].tap()
-        app.segmentedControls.buttons["Chiqim"].tap()
+        app.buttons["hisob.direction"].tap()
+        app.buttons["Chiqim"].tap()
+        XCTAssertFalse(app.buttons["Kirim"].exists)
+        XCTAssertEqual(app.buttons["hisob.direction"].value as? String, "Chiqim")
+        app.buttons["hisob.entryType"].tap()
         app.buttons["Qarz"].tap()
+        XCTAssertFalse(app.buttons["Oddiy"].exists)
+        XCTAssertFalse(app.buttons["hisob.chooseFilterCategory"].exists)
         app.buttons["hisob.historyLoanState"].tap()
         app.buttons["Qisman yopilgan"].tap()
-        let showResults = app.buttons["hisob.showResults"]
-        XCTAssertEqual(showResults.label, "1 ta yozuvni ko‘rsatish")
+        let historyHeader = app.navigationBars["Filtrlar"]
+        let applyHistory = historyHeader.buttons["Qo‘llash"]
+        XCTAssertEqual(app.buttons["hisob.historyLoanState"].value as? String, "Qisman yopilgan")
         capture(app, "Hisob-tarix-filtri")
-        showResults.tap()
-        XCTAssertEqual(period.label, "Barcha davrlar")
+        applyHistory.tap()
+        XCTAssertTrue(app.buttons["Filtrlarni tozalash: Barcha davrlar · Chiqim · Qisman yopilgan qarzlar"].exists)
         XCTAssertTrue(app.staticTexts["1 ta yozuv"].exists)
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Ali", "200 000")).firstMatch.exists)
         XCTAssertTrue(app.staticTexts["hisob.total.income"].exists)
         XCTAssertTrue(app.staticTexts["hisob.total.expense"].exists)
         filters.tap()
-        app.buttons["Tozalash"].tap()
-        app.buttons["Yopish"].tap()
-        XCTAssertEqual(period.label, "Barcha davrlar")
-        XCTAssertTrue(app.staticTexts["1 ta yozuv"].exists)
-        filters.tap()
-        app.buttons["Tozalash"].tap()
-        showResults.tap()
-        XCTAssertEqual(period.label, previousMonth)
-        period.tap()
-        app.buttons["hisob.choosePeriod"].tap()
-        XCTAssertTrue(app.buttons["Kalendar"].isSelected)
-        app.buttons["hisob.calendar.year"].tap()
-        app.buttons["Bekor qilish"].tap()
-        XCTAssertEqual(period.label, previousMonth)
-        period.tap()
-        app.buttons["hisob.choosePeriod"].tap()
-        let year = app.buttons["hisob.calendar.year"]
-        let yearLabel = year.label
-        year.tap()
-        app.buttons["Qo‘llash"].tap()
-        XCTAssertEqual(period.label, yearLabel)
-        period.tap()
-        app.buttons["hisob.choosePeriod"].tap()
-        let month = app.buttons["hisob.calendar.month"]
-        let originalMonth = month.label
-        app.buttons["hisob.calendar.year.previous"].tap()
-        app.buttons["hisob.calendar.year.next"].tap()
-        XCTAssertEqual(year.label, yearLabel)
-        app.buttons["hisob.calendar.month.next"].tap()
-        XCTAssertNotEqual(month.label, originalMonth)
-        app.buttons["hisob.calendar.month.previous"].tap()
-        XCTAssertEqual(month.label, originalMonth)
-        let day = app.buttons["hisob.calendar.day.17"]
-        XCTAssertLessThan(year.frame.midY, month.frame.midY)
-        XCTAssertLessThan(month.frame.midY, day.frame.midY)
-        XCTAssertGreaterThanOrEqual(day.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(day.frame.height, 44)
-        day.tap()
-        app.buttons["Qo‘llash"].tap()
-        XCTAssertTrue(period.label.hasSuffix("17-" + originalMonth.lowercased()))
-        period.tap()
-        app.buttons["hisob.choosePeriod"].tap()
-        month.tap()
-        app.buttons["Qo‘llash"].tap()
-        XCTAssertEqual(period.label, originalMonth + " " + yearLabel)
-        period.tap()
-        app.buttons["hisob.choosePeriod"].tap()
+        historyHeader.buttons["Tozalash"].tap()
+        XCTAssertTrue(historyHeader.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Filtrlarni tozalash:")).firstMatch.exists)
+        openHistoryPeriod()
+        XCTAssertTrue(app.buttons["Barcha davrlar"].exists)
+        XCTAssertTrue(app.buttons["Sana oralig‘i"].exists)
+        app.buttons["Oylik"].tap()
+        app.buttons["Oldingi yil"].tap()
+        let calendarMonth = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "hisob.calendarMonth.")).firstMatch
+        let monthTitle = calendarMonth.label
+        calendarMonth.tap()
+        XCTAssertFalse(calendarMonth.exists)
+        applyHistory.tap()
+        XCTAssertTrue(app.buttons["Filtrlarni tozalash: " + monthTitle].exists)
+        openHistoryPeriod()
         app.buttons["Sana oralig‘i"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["hisob.range.start"].firstMatch.exists)
-        XCTAssertTrue(app.descendants(matching: .any)["hisob.range.end"].firstMatch.exists)
-        app.buttons["Qo‘llash"].tap()
+        let start = app.buttons["Boshlanish"]
+        let end = app.buttons["Tugash"]
+        let days = app.collectionViews.buttons
+        let first = days.matching(NSPredicate(format: "label CONTAINS %@", ", 1-")).firstMatch
+        let fifteenth = days.matching(NSPredicate(format: "label CONTAINS %@", ", 15-")).firstMatch
+        XCTAssertEqual(start.value as? String, "Tanlash")
+        XCTAssertEqual(end.value as? String, "Tanlash")
+        XCTAssertFalse(applyHistory.isEnabled)
+        XCTAssertFalse(first.exists)
+        capture(app, "Davr-tarix-sana-qatorlari")
+        start.tap()
+        first.tap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(end.value as? String, "Tanlash")
+        XCTAssertFalse(applyHistory.isEnabled)
+        end.tap()
+        fifteenth.tap()
+        XCTAssertTrue(fifteenth.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(start.exists)
+        let selectedRange = app.buttons["hisob.choosePeriod"].value as? String
+        XCTAssertTrue(selectedRange?.hasPrefix("1–15 ") == true)
+        capture(app, "Davr-tarix-tanlangan")
+        applyHistory.tap()
         XCTAssertFalse(app.buttons["Oldingi oy"].exists)
-        XCTAssertTrue(period.label.contains("–"))
-        period.tap()
-        let clear = app.buttons["Filtrlarni tozalash"]
-        if !clear.isHittable { app.swipeUp() }
-        clear.tap()
-        XCTAssertEqual(period.label, currentMonth)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertEqual(period.label, currentMonth)
-        period.tap()
-        XCTAssertTrue(app.buttons["Qo‘llash"].isHittable)
+        XCTAssertTrue(app.buttons["Filtrlarni tozalash: " + (selectedRange ?? "")].exists)
+        app.navigationBars["Yozuvlar tarixi"].buttons.firstMatch.tap()
+        XCTAssertEqual(period.label, previousMonth)
+        app.buttons["Oy hisoboti"].tap()
+        XCTAssertEqual(app.staticTexts["hisob.reportPeriod"].label, previousMonth)
+        XCTAssertFalse(app.buttons["Hisobot filtrlari"].exists)
+        app.navigationBars["Oy hisoboti"].buttons.firstMatch.tap()
+        XCTAssertEqual(period.label, previousMonth)
+        app.buttons["Yozuvlar tarixi"].tap()
+        filters.tap()
+        XCTAssertEqual(periodField.value as? String, currentMonth)
+        XCTAssertEqual(app.buttons["hisob.direction"].value as? String, "Barchasi")
         capture(app, "Hisob-Sana")
     }
 
@@ -743,7 +976,7 @@ final class HisobUITests: XCTestCase {
         app.buttons["Oy hisoboti"].tap()
         XCTAssertTrue(app.navigationBars["Oy hisoboti"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Xarajatlar tarkibi"].exists)
-        XCTAssertTrue(app.otherElements["hisob.expenseChart"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["hisob.reportCategory.expense.food"].waitForExistence(timeout: 5))
         capture(app, "Hisob-report")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         row.tap()
@@ -957,7 +1190,7 @@ final class MenuUITests: XCTestCase {
             let close = bar.buttons["Yopish"]
             XCTAssertTrue(name.waitForExistence(timeout: 5), title)
             XCTAssertTrue(close.isHittable, title)
-            XCTAssertEqual(name.frame.midX, bar.frame.midX, accuracy: 3, title)
+            XCTAssertEqual(name.frame.midX, bar.frame.midX, accuracy: 3, bar.debugDescription)
             XCTAssertLessThanOrEqual(close.frame.maxX, name.frame.minX + 1, title)
             XCTAssertLessThanOrEqual(name.frame.maxX, save.frame.minX + 1, title)
         }

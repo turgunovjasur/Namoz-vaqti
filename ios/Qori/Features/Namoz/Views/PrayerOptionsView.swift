@@ -112,7 +112,7 @@ struct PrayerOptionsView: View {
             .groupedPageSpacing().scrollContentBackground(.hidden).background(Palette.paper)
             .formHeader("\(prayer.rawValue) sozlamalari")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { FormToolbarButton("Yopish") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { FormToolbarButton("Saqlash") { Task { await commit() } }.bold() }
             }
             .disabled(saving).interactiveDismissDisabled(saving)

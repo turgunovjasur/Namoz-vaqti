@@ -58,7 +58,7 @@ umumiy rejimlari boshqa iste’molchilar uchun avvalgi xatti-harakatini saqlaydi
 
 ## iPhone ilovasida
 
-Raqamlangan kitoblarda yaroqli hadis raqami navbatga olish uchun ishlatiladi. Buxoriyning raqamsiz 1-jildida bob nomi va tekshirilgan rivoyatni bildiruvchi `kind: "narration"` belgisi talab qilinadi. Har kitobning hadislari
+Raqamlangan kitoblarda yaroqli hadis raqami navbatga olish uchun ishlatiladi. Buxoriyning 1-jildida har bir raqamlangan bob alohida nasihat bo‘lib, PDFdagi tartibda beriladi. Har kitobning hadislari
 reference dagi birinchi raqam bo‘yicha son sifatida tartiblanadi (`2` — `10` dan
 oldin). Birinchi raqam teng bo‘lsa, manbadagi tartib saqlanadi. Tasodifiy tanlash
 mavjud emas; eski `random` sozlamasi `sequential` sifatida o‘qiladi.
@@ -83,10 +83,25 @@ Bildirishnomada qisqa boshlanishi, ilova ichida esa to‘liq matn ochiladi.
 
 Zokirjon Ismoil tarjimasi, Toshkent, 1991. 403 sahifali PDF o‘z holida tarqatiladi. Bu nashrda boblar raqamlangan, rivoyatlarga alohida hadis raqami berilmagan. `al_jomi_as_sahih_1.json` ichida rivoyatlar asl tartibda saqlanadi. Har yozuvning `chapter` maydonida bosma sarlavha, `page_start` va `page_end` maydonlarida PDF sahifalari bor. Bobdan oldingi rivoyatlarda bo‘lim sarlavhasi ishlatiladi. `reference` bo‘sh qoladi. Ichki ID manbadagi joylashuvga asoslangan.
 
-403 sahifalik o‘zbekcha PDFdan 1 917 ta rivoyat nasihat uchun ajratilgan. Bob muqaddimasi, unga dalil sifatida keltirilgan iqtibos va oldingi hadisga qisqa havola navbatdan chiqariladi. Savol-javoblar, roviy qo‘shgan davom va boshqa betga o‘tgan matn shu rivoyat ichida saqlanadi. Chegaralarni qiyoslashda arabcha bob muqaddimalari va raqamlangan rivoyatlar tartibidan foydalanilgan. Matn va sahifa raqamlari o‘zbekcha PDFdan olinadi. [Arabcha nashr](https://github.com/OpenITI/0275AH/tree/master/data/0256Bukhari/0256Bukhari.Sahih) · [Raqamlangan qiyosiy nashr](https://sunnah.com/bukhari)
+Yuklanadigan korpusda 403 sahifalik o‘zbekcha PDFdan ajratilgan 1 917 ta rivoyat bor. Bob muqaddimasi, unga dalil sifatida keltirilgan iqtibos va oldingi hadisga qisqa havola rivoyatlar korpusiga kiritilmagan. Savol-javoblar, roviy qo‘shgan davom va boshqa betga o‘tgan matn shu rivoyat ichida saqlanadi. Chegaralarni qiyoslashda arabcha bob muqaddimalari va raqamlangan rivoyatlar tartibidan foydalanilgan. Matn va sahifa raqamlari o‘zbekcha PDFdan olinadi. [Arabcha nashr](https://github.com/OpenITI/0275AH/tree/master/data/0256Bukhari/0256Bukhari.Sahih) · [Raqamlangan qiyosiy nashr](https://sunnah.com/bukhari)
 
-6-betdagi Maozning gapi bobga kirishda keladi. Shu bobdan besh asos sanalgan rivoyat olinadi. 169-betda Jobirning rivoyati sarimsoq haqidagi savol va javob bilan birga beriladi. 183-betda bir abzas ichidagi Anas va Sahlning ikki rivoyati alohida beriladi.
+6-betdagi Maozning gapi bobga kirishda keladi. Rivoyatlar korpusida shu bobdagi besh asos sanalgan rivoyat bor. 169-betda Jobirning rivoyati sarimsoq haqidagi savol va javob bilan birga beriladi. 183-betda bir abzas ichidagi Anas va Sahlning ikki rivoyati alohida beriladi.
 
 Eski korpusning SHA-256 qiymati va ajratish chegaralari `ios/Qori/Resources/bukhari-v1-boundaries.json` faylida. Ilova avval yuklangan 2 373 yozuvli korpusni oflayn ochganda shu jadvaldan foydalanadi. Birlashtirilgan qismlarga qo‘yilgan xatcho‘plar to‘liq rivoyatga bog‘lanadi. Avval o‘qilgan yoki ataylab saqlangan bob izohi tarix yoki saqlanganlarda qoladi. Navbatdagi tasdiqlanmagan parcha chiqariladi.
 
 `pytest tests/test_shared_content.py` bu nashrdagi har bir rivoyatning matnini PDFdan boshlanish va tugash sahifalari orasida asl tartibida qidiradi (`pdfplumber` kerak). `NasihatChecks`ga ixtiyoriy `--legacy-corpus <eski-json>` berilsa, eski yuklamadan tiklangan barcha rivoyatlar yangi korpus bilan solishtiriladi.
+
+### Nasihatni bob bo‘yicha berish
+
+Ilova 1 262 ta raqamlangan `-bob` sarlavhasining har biridan bitta nasihat tuzadi.
+Masalan, birinchi nasihat 1–5-betlardagi yetti rivoyatni qamrab oladi. 6-betda
+«Iymon kitobi» yana «1-bob»dan boshlanadi. Bob ichidagi kirish, dalillar va
+rivoyatlar birga o‘qiladi. Bo‘limning birinchi bobidan oldingi kirish shu bobga
+qo‘shiladi. 141-betda 66-bob sarlavhasining «bb-bob» shaklidagi takrori tushirilgan.
+
+`python3 scripts/build_bukhari_chapters.py` asl PDF va yuklanadigan korpusdan
+`ios/Qori/Resources/bukhari-chapters.json` jadvalini tayyorlaydi. Jadval bob
+sarlavhalari, sahifalar, qo‘shimcha matn va rivoyat IDlarini saqlaydi. Ilova
+eski yuklamalardan ham boblarni oflayn yig‘adi. Bir bobdagi bir nechta rivoyatga
+qo‘yilgan xatcho‘plar shu bobga bog‘lanadi. Navbatdagi takroriy yetkazmalar
+birlashtiriladi.

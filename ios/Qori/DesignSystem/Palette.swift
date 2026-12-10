@@ -88,10 +88,10 @@ enum Palette {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
     }
     static let paper = adaptive(
-        UIColor(red: 0.98, green: 0.97, blue: 0.94, alpha: 1),
+        UIColor(red: 238/255, green: 234/255, blue: 226/255, alpha: 1),
         UIColor(red: 0.055, green: 0.08, blue: 0.07, alpha: 1))
     static let card = adaptive(
-        UIColor(red: 1, green: 0.99, blue: 0.97, alpha: 1),
+        .white,
         UIColor(red: 0.10, green: 0.14, blue: 0.12, alpha: 1))
     static let green = adaptive(
         UIColor(red: 0.035, green: 0.40, blue: 0.27, alpha: 1),
@@ -102,9 +102,9 @@ enum Palette {
     // Filled controls retain a dark enough background for white labels.
     static let buttonGreen = Color(red: 0.035, green: 0.40, blue: 0.27)
     static let upcoming = adaptive(
-        UIColor(red: 0.88, green: 0.96, blue: 0.89, alpha: 1),
+        UIColor(red: 224/255, green: 241/255, blue: 227/255, alpha: 1),
         UIColor(red: 0.10, green: 0.22, blue: 0.16, alpha: 1))
     static let mutedInk = adaptive(
-        UIColor(red: 0.43, green: 0.44, blue: 0.42, alpha: 1),
+        UIColor(red: 101/255, green: 103/255, blue: 99/255, alpha: 1),
         UIColor(red: 0.63, green: 0.68, blue: 0.65, alpha: 1))
 }

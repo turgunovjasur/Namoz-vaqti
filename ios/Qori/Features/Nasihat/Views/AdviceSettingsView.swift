@@ -24,7 +24,7 @@ struct AdviceSettingsView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { FormToolbarButton("Yopish") { dismiss() }.disabled(saving) }
+            ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() }.disabled(saving) }
             ToolbarItem(placement: .confirmationAction) {
                 FormToolbarButton("Saqlash") {
                     saving = true

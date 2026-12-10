@@ -21,7 +21,7 @@ struct ReaderSettings: View {
             }
             .accessibilityIdentifier("qori.settings.page")
             .background(Palette.paper)
-            .menuHeader("O‘qish sozlamalari")
+            .formHeader("O‘qish sozlamalari", hasTrailingAction: false)
             .toolbar { SheetCloseAction { dismiss() } }
         }.tint(Palette.green)
         .task {

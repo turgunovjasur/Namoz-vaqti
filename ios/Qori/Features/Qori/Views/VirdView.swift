@@ -49,7 +49,7 @@ struct VirdView: View {
                         }
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                FormToolbarButton("Yopish") { editingSettings = false }
+                                SheetCloseButton { editingSettings = false }
                             }
                         }
                     }
