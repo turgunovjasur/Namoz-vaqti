@@ -103,6 +103,7 @@ struct HisobView: View {
     @State private var filter = LedgerFilter()
     @State private var appliedMode: LedgerPeriodMode?
     @State private var editor: LedgerEditorRoute?
+    @State private var addButtonFrame = CGRect.zero
     @State private var selectedDraft: LedgerVoiceDraft?
     @State private var showsVoiceInbox = false
     @State private var settings = false
@@ -141,9 +142,9 @@ struct HisobView: View {
                             if showsEntries {
                                 let history = entries.filter { $0.loanID == nil }
                                 if history.isEmpty {
-                                    LedgerEmptyView(title: filter.paySelection == nil ? "Bu oyda yozuvlar yo‘q" : "Bu davrda yozuvlar yo‘q", message: "Kirim yoki chiqimni kiritish uchun «Yozuv qo‘shish»ni bosing.")
+                                    LedgerEmptyView(title: filter.paySelection == nil ? "Bu oyda yozuvlar yo‘q" : "Bu davrda yozuvlar yo‘q", message: "Kirim yoki chiqimni kiritish uchun «+» tugmasini bosing.")
                                 } else {
-                                    LedgerEntryGroups(entries: history, onOpen: { editor = .init(entry: $0) })
+                                    LedgerEntryGroups(entries: history, addButtonFrame: addButtonFrame, onOpen: { editor = .init(entry: $0) })
                                 }
                             }
                         } header: {
@@ -172,15 +173,23 @@ struct HisobView: View {
                     }.accessibilityLabel("Hisob sozlamalari")
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 10) {
+            .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+                VStack(alignment: .trailing, spacing: 10) {
                     LedgerUndoBar()
                     Button { editor = .init() } label: {
                         Label("Yozuv qo‘shish", systemImage: "plus")
-                    }.buttonStyle(AppPrimaryButtonStyle()).disabled(!store.isAvailable)
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: AppControl.primaryHeight, height: AppControl.primaryHeight)
+                            .background(Palette.buttonGreen, in: Circle())
+                            .contentShape(Circle())
+                    }.buttonStyle(.plain).disabled(!store.isAvailable)
+                        .shadow(color: .black.opacity(0.18), radius: 5, y: 2)
                         .accessibilityIdentifier("hisob.add")
-                }.padding(.horizontal, AppSpacing.pageInset).padding(.top, 8).padding(.bottom, 12)
-                    .background(HisobStyle.surface)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { addButtonFrame = $0 }
+                }
+                .padding(.horizontal, AppSpacing.pageInset).padding(.vertical, 8)
             }
             .onAppear { applyMode(); openWidgetEntry() }
             .onChange(of: store.periodMode) { _ in applyMode() }
@@ -549,8 +558,23 @@ struct LedgerDayHeader: View {
     }
 }
 
+// Leave space beside the floating button only while a row scrolls past it.
+private struct LedgerAddButtonClearance: ViewModifier {
+    let buttonFrame: CGRect
+    @State private var besideButton = false
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.trailing, besideButton ? buttonFrame.width : 0)
+            .onGeometryChange(for: Bool.self) { row in
+                row.frame(in: .global).intersects(buttonFrame)
+            } action: { besideButton = $0 }
+    }
+}
+
 struct LedgerEntryGroups: View {
     let entries: [LedgerEntry]
+    let addButtonFrame: CGRect
     var onOpen: (LedgerEntry) -> Void
 
     var body: some View {
@@ -562,11 +586,13 @@ struct LedgerEntryGroups: View {
                 VStack(alignment: .leading, spacing: 4) {
                     let rows = groups[day] ?? []
                     LedgerDayHeader(day: day, totals: LedgerTotals(fullDays[day] ?? []))
+                        .modifier(LedgerAddButtonClearance(buttonFrame: addButtonFrame))
                         .padding(.bottom, 6)
                     VStack(spacing: 0) {
                         ForEach(rows) { entry in
                             if entry.id != rows.first?.id { Divider().padding(.leading, 40) }
                             Button { onOpen(entry) } label: { LedgerEntryRow(entry: entry) }.buttonStyle(.plain)
+                                .modifier(LedgerAddButtonClearance(buttonFrame: addButtonFrame))
                         }
                     }.padding(.horizontal, 12)
                         .background(HisobStyle.card, in: RoundedRectangle(cornerRadius: AppRadius.card))

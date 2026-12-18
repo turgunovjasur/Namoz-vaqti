@@ -56,6 +56,14 @@
 .lg .lg-footer,.lg-footer{display:grid;gap:6px}
 .lg-wide,.lg-footer .lg-wide{width:100%;min-height:48px}
 .lg-footer button.primary,.lg button.primary{display:flex;align-items:center;justify-content:center;gap:6px;font-size:17px;border-radius:16px}
+.lg-footer button.lg-add-entry{justify-self:end;width:48px;height:48px;padding:0;border-radius:50%;box-shadow:0 2px 5px #0003}
+/* Float the 48px button and its 8px/10px dock insets over the scroll area. */
+#scene:has(.lg-add-entry){--lg-add-room:66px}
+#main:has(+ #dock .lg-add-entry) .lg{padding-bottom:var(--lg-add-room)}
+#dock:has(.lg-add-entry){position:relative;margin-top:calc(-1 * var(--lg-add-room));background:transparent;pointer-events:none}
+#dock :is(.lg-add-entry,.lg-undo){pointer-events:auto}
+.lg .lg-entry.lg-beside-add{padding-inline-end:48px}
+.lg h3.lg-day.lg-beside-add{margin-inline-end:48px}
 .lg .lg-warning{padding:0;color:var(--lg-muted);font-size:13px;border:0;background:transparent;text-align:left}
 .lg-undo{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:12px;background:var(--upcoming)}
 .lg .lg-field{display:flex;gap:8px;align-items:center;justify-content:space-between}

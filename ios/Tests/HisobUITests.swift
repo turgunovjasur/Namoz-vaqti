@@ -291,6 +291,25 @@ final class HisobUITests: XCTestCase {
         }
     }
 
+    func testLastEntryScrollsAboveFloatingAddButton() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans", "-sampleDailyTotals", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+        app.launch()
+        let add = app.buttons["hisob.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertEqual(add.label, "Yozuv qo‘shish")
+        XCTAssertEqual(add.frame.width, 48, accuracy: 1)
+        XCTAssertEqual(add.frame.maxX, app.frame.maxX - 16, accuracy: 1)
+        let initialY = add.frame.minY
+        app.swipeUp()
+        let last = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Bozor")).firstMatch
+        XCTAssertTrue(last.isHittable)
+        XCTAssertLessThanOrEqual(last.frame.maxY, add.frame.minY)
+        XCTAssertEqual(add.frame.minY, initialY, accuracy: 1)
+        XCTAssertTrue(add.isHittable)
+    }
+
     func testCategorySelectionAfterTypingAmount() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -263,8 +263,8 @@
     shadow.appendChild(previous);
     return {layer,restore(){previous.querySelector('#main').scrollTop=top;}};
   }
-  let stopKeyboard=()=>{};
-  function clearLayer(){document.querySelector('.lg-underlay')?.remove();stopKeyboard();}
+  let stopKeyboard=()=>{}, addObserver;
+  function clearLayer(){document.querySelector('.lg-underlay')?.remove();stopKeyboard();addObserver?.disconnect();}
   function keyboardBar(root) {
     if(!window.Device)return;
     const viewport=window.visualViewport;
@@ -404,10 +404,19 @@
       html+=button('Yozuvlar tarixi '+glyph('chevron',18),()=>startHistory(false),'lg-heading-button');
       if(f.pay || state.mode==='salary' || f.months.includes(today().slice(0,7))) {
         const recent=entries.filter(e=>!e.loanID);
-        html+=recent.length ? groups(recent,home,5) : emptyCard(`Bu ${f.pay?'davr':'oy'}da yozuvlar yo‘q`,'Kirim yoki chiqimni kiritish uchun «Yozuv qo‘shish»ni bosing.');
+        html+=recent.length ? groups(recent,home,5) : emptyCard(`Bu ${f.pay?'davr':'oy'}da yozuvlar yo‘q`,'Kirim yoki chiqimni kiritish uchun «+» tugmasini bosing.');
       }
-      return html+'<div class="lg-footer">'+undoBar()+button(glyph('plus',18)+' Yozuv qo‘shish',add,'primary lg-wide')+'</div>';
+      return html+'<div class="lg-footer">'+undoBar()+button(glyph('plus',28),add,'primary lg-add-entry','aria-label="Yozuv qo‘shish"')+'</div>';
     },undefined,home,{actions:[headIcon('Oy hisoboti','chart',()=>startReport(f)),headIcon('Hisob sozlamalari','sliders',startSettings)]});
+    // Keep amounts clear of the floating button as they scroll past its top edge.
+    const main=document.getElementById('main'), addButton=document.querySelector('#dock .lg-add-entry');
+    const overlap=main.getBoundingClientRect().bottom-addButton.getBoundingClientRect().top;
+    if(overlap>0) {
+      addObserver=new IntersectionObserver(changes=>{
+        for(const row of changes) row.target.classList.toggle('lg-beside-add',row.boundingClientRect.bottom>row.rootBounds.bottom);
+      },{root:main,rootMargin:`0px 0px -${overlap}px 0px`,threshold:[0,1]});
+      main.querySelectorAll('.lg-day,.lg-entry').forEach(row=>addObserver.observe(row));
+    }
   }
   function balancePage(f) {
     const underlay=sheetBackground(),b=closing(f), t=b.amounts;
