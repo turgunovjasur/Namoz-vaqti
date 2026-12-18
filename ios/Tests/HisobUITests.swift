@@ -534,6 +534,58 @@ final class HisobUITests: XCTestCase {
         apply.tap()
     }
 
+    func testIncomeAndExpenseReportsWithoutTrends() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans", "-sampleDailyTotals"]
+        app.launch()
+        app.buttons["Oy hisoboti"].tap()
+        func checkReportLayout() {
+            let period = app.staticTexts["hisob.reportPeriod"]
+            let summary = app.buttons["hisob.reportDirection.income"]
+            let category = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.reportCategory.'")).firstMatch
+            XCTAssertGreaterThan(summary.frame.minY, period.frame.maxY)
+            XCTAssertLessThan(summary.frame.maxY, category.frame.minY)
+            XCTAssertFalse(app.descendants(matching: .any)["hisob.reportChart"].firstMatch.exists)
+            XCTAssertFalse(app.buttons["hisob.reportMetric"].exists)
+            for unit in ["Kun", "Hafta", "Oy"] {
+                XCTAssertFalse(app.buttons["hisob.reportInterval." + unit].exists)
+            }
+        }
+        let transport = app.buttons["hisob.reportChange.expense.transport"]
+        XCTAssertTrue(transport.waitForExistence(timeout: 5))
+        checkReportLayout()
+        capture(app, "Davr-chiqim")
+        app.buttons["hisob.reportDirection.income"].tap()
+        XCTAssertTrue(app.buttons["hisob.reportCategory.income.salary"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["hisob.reportChange.income.salary"].exists)
+        checkReportLayout()
+        capture(app, "Davr-kirim")
+        app.buttons["hisob.reportDirection.expense"].tap()
+        XCTAssertTrue(transport.waitForExistence(timeout: 3))
+        checkReportLayout()
+        app.buttons["Oldingi davr"].tap()
+        XCTAssertTrue(app.staticTexts["Bu davrda to‘langan chiqim yo‘q."].waitForExistence(timeout: 3))
+        app.buttons["Keyingi davr"].tap()
+        XCTAssertTrue(transport.waitForExistence(timeout: 3))
+        checkReportLayout()
+        let other = app.buttons["hisob.reportChange.expense.other"]
+        let total = app.staticTexts["hisob.reportCategoryAmount"]
+        XCTAssertFalse(total.exists)
+        XCTAssertTrue(transport.label.contains("+101,5 ming"))
+        transport.tap()
+        XCTAssertEqual(total.label, "101 500 so‘m")
+        XCTAssertGreaterThan(total.frame.minY, transport.frame.maxY)
+        XCTAssertLessThan(total.frame.maxY, other.frame.minY)
+        capture(app, "Davr-ochiq-qator")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Avtobus")).firstMatch.isHittable)
+        transport.tap()
+        XCTAssertFalse(total.exists)
+        transport.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Avtobus")).firstMatch.tap()
+        XCTAssertTrue(app.textFields["hisob.amount"].waitForExistence(timeout: 4))
+    }
+
     func testReportCategorySelectionKeepsSharesAndShowsMatchingEntries() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -562,27 +614,27 @@ final class HisobUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Hisobotni ulashish"].exists)
         let food = app.buttons["hisob.reportCategory.expense.food"]
         let transport = app.buttons["hisob.reportCategory.expense.transport"]
-        let amount = app.staticTexts["hisob.reportCategoryAmount"]
         let lunch = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tushlik sinovi")).firstMatch
         let bus = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Avtobus sinovi")).firstMatch
+        XCTAssertFalse(food.isSelected)
+        XCTAssertFalse(lunch.exists)
+        food.tap()
         XCTAssertTrue(food.isSelected)
-        XCTAssertEqual(amount.label, "75 000 so‘m")
-        XCTAssertTrue(lunch.exists)
+        XCTAssertTrue(lunch.label.contains("75 000 so‘m"))
         XCTAssertFalse(bus.exists)
         transport.tap()
         XCTAssertTrue(transport.isSelected)
         XCTAssertEqual(food.value as? String, "75%")
         XCTAssertEqual(transport.value as? String, "25%")
-        XCTAssertEqual(amount.label, "25 000 so‘m")
-        XCTAssertTrue(bus.exists)
+        XCTAssertTrue(bus.label.contains("25 000 so‘m"))
         XCTAssertFalse(lunch.exists)
         capture(app, "Hisobot-Transport")
         app.buttons["hisob.reportDirection.income"].tap()
         XCTAssertTrue(app.staticTexts["Bu davrda kirim yo‘q."].exists)
         XCTAssertFalse(transport.exists)
         app.buttons["hisob.reportDirection.expense"].tap()
-        XCTAssertTrue(food.isSelected)
-        XCTAssertTrue(lunch.exists)
+        XCTAssertFalse(food.isSelected)
+        XCTAssertFalse(lunch.exists)
     }
 
     func testHistoryShowsDailyTotalsForMatchingEntries() {
@@ -1039,7 +1091,8 @@ final class HisobUITests: XCTestCase {
         app.buttons["Davr hisoboti"].tap()
         XCTAssertTrue(reportPeriod.label.hasPrefix(nextSalaryMonth))
         app.buttons["hisob.reportDirection.income"].tap()
-        XCTAssertEqual(app.staticTexts["hisob.reportCategoryAmount"].label, "8 000 000 so‘m")
+        app.buttons["hisob.reportChange.income.salary"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.reportEntry.' AND label CONTAINS %@", "8 000 000 so‘m")).firstMatch.exists)
     }
 
     func testPeriodFilterAndIndependentHistoryKinds() {

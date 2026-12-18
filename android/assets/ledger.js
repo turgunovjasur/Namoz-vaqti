@@ -238,8 +238,13 @@
     return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
   }
   const catIcon=c=>paths[c.id.split('.')[1]]?c.id.split('.')[1]:'tag';
-  const swatches=['#755294','#35639a','#55549c','#9f542d','#16756f','#9d4965','#586c33','#336f85'];
-  function catColor(c) {const i=state.categories.filter(s=>s.kind===c.kind && s.id!==s.kind+'.loan').findIndex(s=>s.id===c.id);return i<0?'var(--green)':swatches[i%swatches.length];}
+  const swatches=['#755294','#35639a','#55549c','#9f542d','#16756f','#9d4965','#586c33','#336f85','#926411','#aa473a','#2d7453','#5c6082'];
+  const darkSwatches=['#bea0d9','#74a9d7','#ac9dd7','#f1ae83','#58bdaa','#e295ae','#a5be82','#8dc0cd','#e9c45d','#fa9385','#76d698','#a7b3df'];
+  function catColor(c) {
+    const palette=document.documentElement.dataset.theme==='dark'?darkSwatches:swatches;
+    const i=state.categories.filter(s=>s.kind===c.kind && s.id!==s.kind+'.loan').findIndex(s=>s.id===c.id);
+    return i<0?'var(--green)':palette[i%palette.length];
+  }
   const badge=(name,color)=>`<span class="lg-icon" style="--tint:${color}">${glyph(name,19)}</span>`;
   const settingLabel=(title,value)=>`<span class="lg-copy"><small>${esc(title)}</small><b>${esc(value)}</b></span>`;
   const card=(html,cls='')=>`<div class="card lg-card ${cls}">${html}</div>`;
@@ -263,8 +268,13 @@
     shadow.appendChild(previous);
     return {layer,restore(){previous.querySelector('#main').scrollTop=top;}};
   }
-  let stopKeyboard=()=>{}, addObserver;
-  function clearLayer(){document.querySelector('.lg-underlay')?.remove();stopKeyboard();addObserver?.disconnect();}
+  let stopKeyboard=()=>{}, addObserver, reportObserver;
+  function clearLayer(){
+    document.querySelector('.lg-underlay')?.remove();
+    stopKeyboard();
+    addObserver?.disconnect();
+    reportObserver?.disconnect();
+  }
   function keyboardBar(root) {
     if(!window.Device)return;
     const viewport=window.visualViewport;
@@ -599,8 +609,10 @@
         function optionsRow(key,label,icon,items){
           html+=disclosure(label,icon,Object.fromEntries(items)[options[key]],()=>items.map(([v,t])=>choice(t,options[key]===v,()=>{options[key]=v;if(options.kind==='income' && options.type==='planned')options.type='all';reconcile();expanded='';render();})).join(''));
         }
-        optionsRow('kind','Yo‘nalish','loan',[['','Barchasi'],...Object.entries(KINDS)]);
-        optionsRow('type','Yozuv turi','list',Object.entries(TYPES).filter(([id])=>!(options.kind==='income'&&id==='planned')));
+        if(context!==report) {
+          optionsRow('kind','Yo‘nalish','loan',[['','Barchasi'],...Object.entries(KINDS)]);
+          optionsRow('type','Yozuv turi','list',Object.entries(TYPES).filter(([id])=>!(options.kind==='income'&&id==='planned')));
+        }
         if(options.type==='loan')optionsRow('status','Qarz holati','loan',[['','Barchasi'],...Object.entries(LOAN_STATES)]);
         else html+=disclosure('Kategoriya','tag',!f.categories.length?'Barchasi':f.categories.length===1?catLabel(index.cats.get(f.categories[0])):f.categories.length+' ta kategoriya',()=>choice('Barcha kategoriyalar',!f.categories.length,()=>{f.categories=[];render();})+allowed().map(c=>choice(catLabel(c)+' · '+KINDS[c.kind],f.categories.includes(c.id),()=>{f.categories=f.categories.includes(c.id)?f.categories.filter(id=>id!==c.id):[...f.categories,c.id];render();})).join(''));
         return html;
@@ -608,39 +620,193 @@
     }
     render();
   }
-  function startReport(f) { report={filter:clone(f),kind:'expense',category:null,limit:80}; reportPage(); }
+  const daysBetween = (a,b) => Math.round((localDate(b)-localDate(a))/86400000);
+  const dayNumber = key => Number(key.slice(8));
+  const shortDay = key => dayNumber(key)+'-'+MONTHS[Number(key.slice(5,7))-1].slice(0,3).toLowerCase();
+  function reportRange(start,end) {
+    const year=' '+end.slice(0,4);
+    if(start.slice(0,7)===end.slice(0,7)) {
+      const month=MONTHS[Number(end.slice(5,7))-1].toLowerCase();
+      return (start===end?'':dayNumber(start)+'–')+dayNumber(end)+' '+month+year;
+    }
+    return shortDay(start)+(start.slice(0,4)!==end.slice(0,4)?' '+start.slice(0,4):'')+' – '+shortDay(end)+year;
+  }
+  function reportCompact(amount,signed=false) {
+    const [scale,unit]=[[100000000000n,'mlrd'],[100000000n,'mln'],[100000n,'ming'],[100n,'so‘m']].find(([n])=>amount>=n)||[100n,'so‘m'];
+    const scaled=(amount*100n+scale/2n)/scale;
+    return (scaled*scale===amount*100n?'':'≈ ')+(signed&&amount?'+':'')+money(scaled)+' '+unit;
+  }
+  function reportDelta(current,prior) {
+    if(!prior)return reportCompact(current,true);
+    if(current===prior)return '0%';
+    const diff=current>prior?current-prior:prior-current;
+    const percent=(diff*100n+prior/2n)/prior;
+    return (current>prior?'+':'−')+(percent||'<1')+'%';
+  }
+  function reportData(f,kind) {
+    const entries=periodEntries(f).filter(e=>!f.categories.length||f.categories.includes(e.categoryID));
+    const actual=e=>!e.planned&&!isLoan(e)&&e.kind===kind;
+    const cycle=f.pay?chosenCycles(f)[0]:null;
+    let start,end,prior=null;
+    if(f.type==='all') {
+      start=entries.at(-1)?.day||today(); end=entries[0]?.day||today();
+    } else if(f.type==='range') {
+      start=f.start;end=f.end;
+    } else if(cycle) {
+      start=cycle.start.day;end=cycle.last||today();
+      const last=index.cycles[index.cycles.indexOf(cycle)-1];
+      if(last)prior={start:last.start.day,end:last.last,filter:{...f,current:false,months:[last.id]}};
+    } else {
+      start=(f.current?today().slice(0,7):f.months[0])+'-01';
+      end=monthEnd(start.slice(0,7));
+      prior={start:shiftMonth(start.slice(0,7),-1)+'-01',end:shiftDay(start,-1)};
+    }
+    if(f.type!=='all') {
+      const partial=start<=today()&&(end>today()||(cycle&&!cycle.last));
+      if(partial)end=today();
+      if(end<start)end=start;
+      const duration=daysBetween(start,end);
+      if(!prior)prior={start:shiftDay(start,-duration-1),end:shiftDay(start,-1)};
+      else if(partial)prior.end=[prior.end,shiftDay(prior.start,duration)].sort()[0];
+    }
+    const rows=entries.filter(e=>e.day<=end);
+    const previous=prior?periodEntries(prior.filter||{type:'range',start:prior.start,end:prior.end})
+      .filter(e=>actual(e)&&e.day<=prior.end&&(!f.categories.length||f.categories.includes(e.categoryID))):[];
+    function sum(values) {
+      const map=new Map();
+      for(const row of values)map.set(row.categoryID,(map.get(row.categoryID)||0n)+BigInt(row.amount));
+      return map;
+    }
+    const filtered=rows.filter(actual),current=sum(filtered),old=sum(previous);
+    const sorted=Array.from(current).sort(([a,v],[b,w])=>v===w?catLabel(index.cats.get(a)).localeCompare(catLabel(index.cats.get(b))):v>w?-1:1);
+    const ids=Array.from(new Set([...sorted.map(([id])=>id),...old.keys()]));
+    return {start,end,prior,rows:filtered,current,old,sorted,ids,t:totals(rows),last:totals(previous)[kind]};
+  }
+  function bindReportRing(sorted,total,select) {
+    const ring=document.getElementById('lg-ring');
+    if(!ring)return;
+    const slices=[];
+    let sum=0n;
+    for(const [id,value] of sorted) {
+      const start=Number(sum)/Number(total);
+      sum+=value;
+      slices.push({id,start,end:Number(sum)/Number(total)});
+    }
+    function drawRing() {
+      const w=ring.clientWidth,scale=window.devicePixelRatio||1;
+      ring.width=ring.height=Math.round(w*scale);
+      const ctx=ring.getContext('2d');
+      ctx.scale(scale,scale);
+      ctx.lineWidth=w*0.135;
+      for(const slice of slices) {
+        const gap=slices.length===1?0:Math.min(0.002,(slice.end-slice.start)/5);
+        ctx.strokeStyle=catColor(index.cats.get(slice.id));
+        ctx.beginPath();ctx.arc(w/2,w/2,(w-ctx.lineWidth)/2,2*Math.PI*(slice.start+gap-0.25),2*Math.PI*(slice.end-gap-0.25));ctx.stroke();
+      }
+    }
+    ring.onclick=e=>{
+      const dx=e.offsetX-ring.clientWidth/2,dy=e.offsetY-ring.clientHeight/2;
+      if(Math.hypot(dx,dy)<ring.clientWidth*0.32)return;
+      const point=(Math.atan2(dx,-dy)/(2*Math.PI)+1)%1;
+      const hit=slices.find(s=>s.end>point);
+      if(hit)select(hit.id);
+    };
+    reportObserver=new ResizeObserver(drawRing);
+    reportObserver.observe(ring);
+  }
+  function startReport(f) {
+    report={filter:clone(f),options:emptyOptions(),kind:'expense',category:null,limit:80,expanded:false};
+    reportPage();
+  }
   function reportPage() {
-    const r=report,f=r.filter,rows=periodEntries(f).filter(e=>!f.categories.length || f.categories.includes(e.categoryID)),t=totals(rows);
-    const byCategory=new Map();
-    for(const e of rows) if(e.kind===r.kind && !e.planned && !isLoan(e)) byCategory.set(e.categoryID,(byCategory.get(e.categoryID)||0n)+BigInt(e.amount));
-    const sorted=Array.from(byCategory).sort(([a,v],[b,w])=>v===w ? catLabel(index.cats.get(a)).localeCompare(catLabel(index.cats.get(b))) : v>w ? -1 : 1);
-    const selected=byCategory.has(r.category)?r.category:sorted[0]?.[0];
-    const heading=r.kind==='expense'?'Xarajatlar tarkibi':'Kirimlar tarkibi';
-    const title=f.type==='month' && !f.pay && f.months.length===1?'Oy hisoboti':'Davr hisoboti';
+    const r=report,f=r.filter,kind=r.kind;
+    const data=reportData(f,kind);
+    const {start,end,prior,rows,current,old,sorted,ids,t,last}=data,total=t[kind];
+    const selected=ids.includes(r.category)?r.category:null;
+    const heading=kind==='expense'?'Xarajatlar tarkibi':'Kirimlar tarkibi';
+    const title=f.type==='month'&&!f.pay?'Oy hisoboti':'Davr hisoboti';
+    const period=f.type==='all'?periodName(f):reportRange(start,end);
+    const changeColor=(a,b)=>a===b?'muted':(a>b)===(kind==='income')?'income':'negative';
     function share() {
-      const lines=[title,periodName(f),'',`Kirim  ${cash(t.income)}`,`Chiqim  ${cash(t.expense)}`,`Qarzlar farqi  ${cash(t.loanDifference)}`,`Qoldiqdagi o‘zgarish  ${cash(t.difference)}`];
-      if(sorted.length) lines.push('',heading,...sorted.map(([id,value])=>catLabel(index.cats.get(id))+'  '+cash(value)));
+      const lines=[title,period,'','Kirim  '+cash(t.income),'Chiqim  '+cash(t.expense),'Qarzlar farqi  '+signedCash(t.loanDifference),'Qoldiqdagi o‘zgarish  '+signedCash(t.difference)];
+      if(prior)lines.push(reportRange(prior.start,prior.end)+' · '+KINDS[kind]+'  '+cash(last));
+      if(ids.length)lines.push('',heading,...ids.map(id=>catLabel(index.cats.get(id))+'  '+cash(current.get(id)||0n)+(prior?'  '+reportDelta(current.get(id)||0n,old.get(id)||0n):'')));
       App.share(lines.join('\n'));
     }
-    view(title,()=>{
-      let html='<div class="card lg-report-summary"><div class="lg-balance"><div class="lg-period-title">'+glyph('calendar',18)+esc(periodName(f))+'</div><p class="muted">Qoldiqdagi o‘zgarish</p><div class="lg-hero '+(t.difference<0?'negative':'income')+'">'+signedCash(t.difference)+'</div>'+detail('Qarzlar farqi',signedCash(t.loanDifference))+'</div>';
-      html+='<div class="lg-report-kinds">'+['income','expense'].map(kind=>button(`<span>${glyph(kind==='income'?'down':'up',16)} ${KINDS[kind]}</span><b>${cash(t[kind])}</b>`,()=>{r.kind=kind;r.category=null;r.limit=80;reportPage();},kind+(r.kind===kind?' selected':''),`aria-pressed="${r.kind===kind}"`)).join('')+'</div></div>';
-      if(!selected)return html+emptyCard(heading,r.kind==='expense'?'Bu davrda to‘langan chiqim yo‘q.':'Bu davrda kirim yo‘q.');
-      const total=t[r.kind],fractions=sorted.map(([,amount])=>Number(amount*1000000n/total)/10000);
-      html+=card(section(heading)+'<div class="lg-distribution" aria-hidden="true">'+sorted.map(([id],i)=>`<span style="background:${catColor(index.cats.get(id))};width:${fractions[i]}%"></span>`).join('')+'</div><div class="lg-cat-grid">'+sorted.map(([id],i)=>{
-        const c=index.cats.get(id),pct=fractions[i]<1?'&lt;1%':Math.round(fractions[i])+'%';
-        return button((id===selected?glyph('check',14):'<i></i>')+`<span>${esc(catLabel(c))}</span><small>${pct}</small>`,()=>{r.category=id;r.limit=80;reportPage();},'lg-cat-chip'+(id===selected?' selected':''),`style="--tint:${catColor(c)}" aria-pressed="${id===selected}"`);
-      }).join('')+'</div>');
-      const categoryEntries=rows.filter(e=>e.categoryID===selected && !e.planned && !isLoan(e)), c=index.cats.get(selected);
-      let lastDay='',lines='';
-      for(const row of categoryEntries.slice(0,r.limit)){
-        if(lastDay!==row.day){lines+=`<h3>${esc(dayName(row.day))}</h3>`;lastDay=row.day;}
-        lines+=button(`<span>${esc(row.note || catLabel(c))}</span><b class="${r.kind}">${r.kind==='income'?'+':'−'}${cash(row.amount)}</b>`+glyph('chevron',13),()=>openEntry(row.id,reportPage),'lg-report-entry');
+    function update(changes) {
+      Object.assign(r,{limit:80,category:null,expanded:false},changes);
+      reportPage();
+    }
+    function select(id,row) {
+      const main=document.getElementById('main'),scroll=main.scrollTop;
+      const top=row?.getBoundingClientRect().top;
+      const close=(row||!prior)&&selected===id;
+      update({category:close?null:id,expanded:r.expanded});
+      const target=document.querySelectorAll('.lg-change-row')[ids.indexOf(id)];
+      if(row&&target) {
+        main.scrollTop=target.getBoundingClientRect().top-top;
+        if(!close&&target.getBoundingClientRect().bottom+90>main.getBoundingClientRect().bottom)
+          target.scrollIntoView({block:'center'});
+      } else if(target)target.scrollIntoView({block:'start'});
+      else main.scrollTop=scroll;
+    }
+    function arrow(step) {
+      let target=adjacent(f,step);
+      if(f.type==='range') {
+        const shift=step*(daysBetween(f.start,f.end)+1);
+        target={...f,start:shiftDay(f.start,shift),end:shiftDay(f.end,shift)};
+        if(!validDay(target.start)||!validDay(target.end))target=null;
       }
-      html+=card(`<div class="lg-report-heading">${badge(catIcon(c),catColor(c))}<b>${esc(catLabel(c))} yozuvlari</b><strong>${cash(byCategory.get(selected))}</strong></div>`+lines,'lg-report-entries');
-      if(categoryEntries.length>r.limit)html+=button('Yana ko‘rsatish',()=>{r.limit+=80;reportPage();},'lg-wide');
-      return html+undoBar();
+      return button(glyph(step<0?'back':'chevron',17),()=>update({filter:target}),'',
+        'aria-label="'+(step<0?'Oldingi':'Keyingi')+' davr"'+(target?'':' disabled'));
+    }
+    function distribution() {
+      if(!total)return emptyCard(heading,kind==='expense'?'Bu davrda to‘langan chiqim yo‘q.':'Bu davrda kirim yo‘q.');
+      const toggle=()=>{r.expanded=!r.expanded;reportPage();};
+      const header=button(heading+glyph('chevron',14),sorted.length>4?toggle:()=>select(selected||sorted[0][0]),'lg-heading-button');
+      const list=sorted.slice(0,r.expanded?sorted.length:4).map(([id,value])=>{
+        const c=index.cats.get(id);
+        const pct=value*100n<total?'&lt;1%':String((value*100n+total/2n)/total)+'%';
+        return button('<i></i><span>'+esc(catLabel(c))+'</span><b>'+pct+'</b>',()=>select(id),'lg-share-row',
+          'style="--tint:'+catColor(c)+'" aria-pressed="'+(id===selected)+'"');
+      }).join('');
+      const more=sorted.length>4?button(r.expanded?'Yig‘ish':'Yana '+(sorted.length-4)+' ta',toggle,'lg-flat'):'';
+      return card(header+'<div class="lg-distribution"><div class="lg-ring-wrap"><canvas id="lg-ring" aria-hidden="true"></canvas>'+
+        '<div><b>'+reportCompact(total).replace(' so‘m','')+'</b><small>so‘m</small></div></div><div>'+list+more+'</div></div>'+(!prior&&selected?details():''));
+    }
+    function changes() {
+      if(!prior||!ids.length)return '';
+      return card('<div class="lg-changes-head"><h2>O‘zgarishlar</h2><small>so‘m</small></div>'+ids.map(id=>{
+        const c=index.cats.get(id),a=current.get(id)||0n,b=old.get(id)||0n;
+        const open=id===selected;
+        const comparison=b?reportCompact(b)+' → '+reportCompact(a):'Oldingi davrda 0 so‘m';
+        return button(badge(catIcon(c),catColor(c))+'<span class="lg-text"><b>'+esc(catLabel(c))+'</b><small>'+comparison+'</small></span><strong class="'+changeColor(a,b)+'">'+esc(reportDelta(a,b))+'</strong>'+glyph('chevron',13),
+          row=>select(id,row),'lg-change-row','aria-expanded="'+open+'"')+(open?details():'');
+      }).join(''),'lg-changes');
+    }
+    function details() {
+      const categoryEntries=rows.filter(e=>e.categoryID===selected),c=index.cats.get(selected);
+      let lastDay='',lines='';
+      for(const row of categoryEntries.slice(0,r.limit)) {
+        if(lastDay!==row.day){lines+='<h3>'+esc(dayName(row.day))+'</h3>';lastDay=row.day;}
+        lines+=button('<span>'+esc(row.note||catLabel(c))+'</span><b class="'+kind+'">'+(kind==='income'?'+':'−')+cash(row.amount)+'</b>'+glyph('chevron',13),()=>openEntry(row.id,reportPage),'lg-report-entry');
+      }
+      if(!categoryEntries.length)lines='<div class="muted">Bu davrda yozuv yo‘q.</div>';
+      if(categoryEntries.length>r.limit)lines+=button('Yana ko‘rsatish',()=>{
+        const main=document.getElementById('main'),scroll=main.scrollTop;
+        r.limit+=80;reportPage();main.scrollTop=scroll;
+      },'lg-wide');
+      if(categoryEntries.length>1)lines+=detail('Jami · '+categoryEntries.length+' ta yozuv',cash(current.get(selected)));
+      return '<div class="lg-report-entries" style="--tint:'+catColor(c)+'">'+lines+'</div>';
+    }
+    view(title,()=>{
+      const middle=button(glyph('calendar',17)+' '+esc(period),()=>openFilter(r,()=>update({})),'lg-report-period');
+      const dates='<div class="card lg-pager lg-report-pager">'+arrow(-1)+middle+arrow(1)+'</div>';
+      const kinds=['income','expense'].map(k=>button('<span>'+glyph(k==='income'?'down':'up',16)+' '+KINDS[k]+'</span><b>'+cash(t[k])+'</b>',()=>update({kind:k}),k+(kind===k?' selected':''),'aria-pressed="'+(kind===k)+'"')).join('');
+      const summary=card('<div class="lg-report-kinds">'+kinds+'</div>'+(t.loanIn||t.loanOut?detail('Qarzlar farqi',signedCash(t.loanDifference)):'')+detail('Qoldiqdagi o‘zgarish',signedCash(t.difference)));
+      return dates+summary+distribution()+changes()+undoBar();
     },home,reportPage,{kind:'push',actions:[headIcon('Hisobotni ulashish','share',share)]});
+    bindReportRing(sorted,total,select);
   }
   function startSettings() { settingsDraft={mode:state.mode,opening:state.opening?money(state.opening):'',kind:'expense'}; settingsPage(); }
   function categoryHasHistory(id) { return state.entries.some(e=>e.categoryID===id) || (undo?.entry.categoryID===id && undo.until>Date.now()); }

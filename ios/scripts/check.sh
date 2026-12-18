@@ -35,7 +35,7 @@ swiftc -module-cache-path "$check_dir/cache" "$nasihat/Models/AdviceQueue.swift"
 "$check_dir/queue"
 hisob=ios/Qori/Features/Hisob
 swiftc -module-cache-path "$check_dir/cache" "$hisob/Models/Ledger.swift" \
-    "$hisob/Services/LedgerStore.swift" ios/Tests/HisobChecks.swift -o "$check_dir/hisob"
+    "$hisob/Models/LedgerReport.swift" "$hisob/Services/LedgerStore.swift" ios/Tests/HisobChecks.swift -o "$check_dir/hisob"
 "$check_dir/hisob"
 swiftc -module-cache-path "$check_dir/cache" "$prayer/PrayerSchedule.swift" "$prayer/PrayerScheduleCache.swift" \
     "$prayer/PrayerPreferences.swift" "$prayer/PrayerWidgetSnapshot.swift" \

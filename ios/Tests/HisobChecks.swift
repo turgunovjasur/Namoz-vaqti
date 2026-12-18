@@ -325,6 +325,52 @@ import Foundation
         precondition(breakdown.amount == closing("2028-02"))
     }
 
+    @MainActor static func checkPeriodReport(directory: URL) {
+        let today = LedgerDate.date("2026-12-18")!
+        let store = LedgerStore(directory: directory, clock: { today })
+        func add(_ day: String, _ amount: String, _ category: String = "expense.food", planned: Bool = false) {
+            precondition(store.saveEntry(kind: category == LedgerCategory.salaryID ? .income : .expense,
+                                         amount: amount, categoryID: category, note: "",
+                                         date: LedgerDate.date(day)!, isPlanned: planned))
+        }
+        add("2026-11-03", "8000", LedgerCategory.salaryID)
+        add("2026-11-12", "200", "expense.transport")
+        add("2026-11-19", "300")
+        add("2026-11-20", "250")
+        add("2026-12-02", "9000", LedgerCategory.salaryID)
+        add("2026-12-02", "100")
+        add("2026-12-02", "30")
+        add("2026-12-08", "400", "expense.shopping")
+        add("2026-12-09", "1000", planned: true)
+        add("2026-12-18", "70")
+        let salary = LedgerFilter(paySelection: .current)
+        let report = LedgerReport(store: store, filter: salary, kind: .expense, now: today)
+        precondition(report.amount == 60_000 && report.priorAmount == 50_000)
+        precondition(report.current.dayCount == 17 && report.previous?.dayCount == 17)
+        precondition(report.categories.map(\.amount) == [40_000, 20_000])
+        precondition(report.previousCategories.map(\.amount) == [30_000, 20_000])
+        precondition(report.changes.count == 3 && report.changes.last?.id == "expense.transport")
+        precondition(LedgerReport.change(72_000_000, from: 0) == "+720 ming")
+        precondition(LedgerReport.change(100, from: 0) == "+1 so‘m")
+        precondition(LedgerReport.change(0, from: 0) == "0 so‘m")
+        precondition(LedgerReport.change(0, from: 100) == "−100%")
+        precondition(LedgerReport.change(report.amount, from: report.priorAmount) == "+20%")
+        let calendar = LedgerReport(store: store, filter: LedgerFilter(start: today), kind: .expense, now: today)
+        precondition(calendar.priorAmount == 20_000 && calendar.current.dayCount == 18)
+        let income = LedgerReport(store: store, filter: salary, kind: .income, now: today)
+        precondition(income.amount == 900_000 && income.priorAmount == 800_000)
+        let range = LedgerFilter(period: .range, start: LedgerDate.date("2026-11-15")!, end: today,
+                                 categoryIDs: ["expense.food"])
+        let filtered = LedgerReport(store: store, filter: range, kind: .expense, now: today)
+        precondition(filtered.amount == 75_000 && filtered.categories.map(\.id) == ["expense.food"])
+        let all = LedgerReport(store: store, filter: LedgerFilter(period: .all), kind: .expense, now: today)
+        precondition(all.previous == nil && all.previousCategories.isEmpty)
+        for sample in [report, calendar, income, filtered, all] {
+            precondition(sample.categories.reduce(0) { $0 + $1.amount } == sample.amount)
+            precondition(sample.rows.reduce(0) { $0 + Decimal($1.amount) } == sample.amount)
+        }
+    }
+
     @MainActor static func main() throws {
         func check(_ condition: @autoclosure () throws -> Bool, _ message: String) rethrows {
             let result = try condition()
@@ -339,6 +385,7 @@ import Foundation
         let today = LedgerDate.date("2026-11-11")!
         var clock = today
         let store = LedgerStore(directory: root, clock: { clock })
+        checkPeriodReport(directory: root.appendingPathComponent("period-report"))
         checkSharedPayday(directory: root.appendingPathComponent("shared-payday"))
         checkPayCycles(directory: root.appendingPathComponent("pay-cycles"))
         try checkVoiceDrafts(directory: root.appendingPathComponent("voice"))
