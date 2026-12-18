@@ -51,8 +51,9 @@ struct LedgerHistoryView: View {
                 }
             }
             ForEach(days, id: \.self) { day in
+                let rows = groups[day] ?? []
                 Section {
-                    ForEach(groups[day] ?? []) { entry in
+                    ForEach(rows) { entry in
                         Button {
                             InputKeyboard.dismiss()
                             editor = .init(entry: entry)
@@ -64,10 +65,7 @@ struct LedgerHistoryView: View {
                 } header: {
                     VStack(alignment: .leading, spacing: 12) {
                         if day == days.first { summary(totals, results: results) }
-                        Text(LedgerEntryGroups.heading(for: day))
-                            .font(.subheadline.weight(.semibold)).textCase(nil)
-                            .foregroundStyle(HisobStyle.secondaryInk).accessibilityAddTraits(.isHeader)
-                            .padding(.leading, 12)
+                        LedgerDayHeader(day: day, totals: LedgerTotals(rows))
                     }
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 6, trailing: 0))
                 }

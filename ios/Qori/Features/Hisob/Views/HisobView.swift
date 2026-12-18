@@ -105,7 +105,6 @@ struct HisobView: View {
     @State private var editor: LedgerEditorRoute?
     @State private var selectedDraft: LedgerVoiceDraft?
     @State private var showsVoiceInbox = false
-    @AppStorage(LedgerVoicePreference.key) private var voiceEnabled = false
     @State private var settings = false
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var balanceHelp = false
@@ -122,7 +121,7 @@ struct HisobView: View {
                         let entries = store.entries(filter: filter, newestFirst: showsEntries)
                         LedgerPeriodSelector(filter: $filter)
                         balanceCard(entries: entries)
-                        if #available(iOS 18.0, *), voiceEnabled || !store.voiceDrafts.isEmpty {
+                        if #available(iOS 18.0, *), !store.voiceDrafts.isEmpty {
                             Button { showsVoiceInbox = true } label: {
                                 HStack {
                                     Label("Qoralamalar", systemImage: "waveform").font(.headline)
@@ -144,7 +143,7 @@ struct HisobView: View {
                                 if history.isEmpty {
                                     LedgerEmptyView(title: filter.paySelection == nil ? "Bu oyda yozuvlar yo‘q" : "Bu davrda yozuvlar yo‘q", message: "Kirim yoki chiqimni kiritish uchun «Yozuv qo‘shish»ni bosing.")
                                 } else {
-                                    LedgerEntryGroups(entries: Array(history.prefix(5)), onOpen: { editor = .init(entry: $0) })
+                                    LedgerEntryGroups(entries: history, onOpen: { editor = .init(entry: $0) })
                                 }
                             }
                         } header: {
@@ -507,23 +506,63 @@ struct LedgerEntryRow: View {
     }
 }
 
+struct LedgerDayHeader: View {
+    let day: String
+    let totals: LedgerTotals
+
+    var body: some View {
+        let today = day == LedgerDate.key(Date())
+        let title = (today ? "Bugun · " : "") + LedgerDate.label(day)
+        let income = totals.income > 0 ? LedgerMoney.signedText(totals.income) : nil
+        let expense = totals.expense > 0 ? LedgerMoney.signedText(-totals.expense) : nil
+        let amounts = HStack(spacing: 4) {
+            if let income { Text(income).foregroundStyle(HisobStyle.green) }
+            if income != nil && expense != nil { Text("/") }
+            if let expense { Text(expense).foregroundStyle(HisobStyle.red) }
+        }.monospacedDigit()
+
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                Text(title)
+                Spacer(minLength: 8)
+                amounts
+            }
+            HStack(spacing: 0) {
+                Text(today ? "Bugun" : LedgerDate.shortLabel(day, includeYear: true))
+                Spacer(minLength: 8)
+                amounts
+            }.font(.footnote.weight(.semibold))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                amounts.minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .font(.subheadline.weight(.semibold)).textCase(nil)
+        .foregroundStyle(HisobStyle.secondaryInk)
+        .padding(.horizontal, 12)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityLabel(title)
+        .accessibilityValue([income.map { "Kirim \($0) so‘m" }, expense.map { "Chiqim \($0) so‘m" }]
+            .compactMap { $0 }.joined(separator: ", "))
+        .accessibilityIdentifier("hisob.day.\(day)")
+    }
+}
+
 struct LedgerEntryGroups: View {
     let entries: [LedgerEntry]
     var onOpen: (LedgerEntry) -> Void
-    static func heading(for day: String) -> String {
-        let prefix = day == LedgerDate.key(Date()) ? "Bugun · " : ""
-        return prefix + LedgerDate.label(day)
-    }
 
     var body: some View {
-        let groups = Dictionary(grouping: entries) { $0.day }
+        // The overview limits rows, but its last day can have more transactions.
+        let groups = Dictionary(grouping: entries.prefix(5), by: \.day)
+        let fullDays = Dictionary(grouping: entries, by: \.day)
         VStack(alignment: .leading, spacing: 20) {
             ForEach(groups.keys.sorted(by: >), id: \.self) { day in
                 VStack(alignment: .leading, spacing: 4) {
                     let rows = groups[day] ?? []
-                    Text(Self.heading(for: day))
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(HisobStyle.secondaryInk).padding(.bottom, 6)
-                        .accessibilityAddTraits(.isHeader)
+                    LedgerDayHeader(day: day, totals: LedgerTotals(fullDays[day] ?? []))
+                        .padding(.bottom, 6)
                     VStack(spacing: 0) {
                         ForEach(rows) { entry in
                             if entry.id != rows.first?.id { Divider().padding(.leading, 40) }

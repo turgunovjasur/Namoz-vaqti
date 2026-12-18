@@ -185,6 +185,7 @@ final class HisobUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Qoralamalar yo‘q"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertEqual(app.staticTexts["hisob.balance"].label, "-60 000 so‘m")
+        XCTAssertFalse(inbox.exists)
     }
 
     func testPlannedExpenseConfirmationFromHistory() {
@@ -563,6 +564,28 @@ final class HisobUITests: XCTestCase {
         app.buttons["hisob.reportDirection.expense"].tap()
         XCTAssertTrue(food.isSelected)
         XCTAssertTrue(lunch.exists)
+    }
+
+    func testHistoryShowsDailyTotalsForMatchingEntries() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewHisobHistory", "-sampleDailyTotals"]
+        app.launch()
+        let headers = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.day.'"))
+        let eighth = headers.element(boundBy: 0)
+        XCTAssertTrue(eighth.waitForExistence(timeout: 8))
+        XCTAssertTrue(eighth.identifier.hasSuffix("-08"))
+        XCTAssertEqual(eighth.value as? String, "Kirim +15 772 so‘m, Chiqim −2 383 so‘m")
+        XCTAssertEqual(headers.element(boundBy: 1).value as? String, "Kirim +1 500 000 so‘m, Chiqim −350 000 so‘m")
+        XCTAssertEqual(headers.element(boundBy: 2).value as? String, "Chiqim −125 000 so‘m")
+        XCTAssertEqual(headers.element(boundBy: 3).value as? String, "Kirim +800 000 so‘m")
+        capture(app, "Hisob-kunlik-jami")
+        app.buttons["hisob.search"].tap()
+        let search = app.textFields["hisob.searchField"]
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        search.typeText("Avtobus\n")
+        XCTAssertEqual(headers.count, 1)
+        XCTAssertEqual(eighth.value as? String, "Chiqim −1 500 so‘m")
     }
 
     func testHistorySearchOpensAndRestoresList() {

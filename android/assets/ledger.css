@@ -3,6 +3,9 @@
 .lg h2,.lg h3,.lg p,.lg small,.lg .card{margin:0}
 .lg h2{font-size:19px;font-weight:650;line-height:1.2}
 .lg h3{margin:5px 0 -7px;font-size:14px;color:var(--lg-muted);font-weight:550;padding-left:4px}
+.lg h3.lg-day{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;padding-inline:12px;font-weight:600}
+.lg-day-totals{margin-left:auto;text-align:right}
+.lg-day-totals:empty{display:none}
 .lg .card{background:var(--card);border-radius:16px;box-shadow:none;border:0}
 .lg-card{display:grid;gap:8px;padding:16px}
 .lg p{line-height:1.35}
@@ -170,6 +173,7 @@
 .lg-menu-name{font-weight:650}
 .lg-menu-dialog button+button{border-top:1px solid var(--line)}
 @media(max-width:350px){.lg-value{max-width:39%}
+.lg h3.lg-day{font-size:13px;padding-inline:8px;column-gap:6px}
 .lg-status{font-size:10px!important}
 .lg-entry{gap:5px!important}
 .lg-cat-grid{grid-template-columns:1fr}

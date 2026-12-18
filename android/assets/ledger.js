@@ -350,12 +350,30 @@
     });
   }
   function entryLabel(e) { return e.note || (isLoan(e) ? loanTitle(e) : index.cats.get(e.categoryID).name); }
-  function groups(entries,back) {
+  function dayHeading(day,entries) {
+    const title=(day===today()?'Bugun · ':'')+dayName(day);
+    const {income,expense}=totals(entries), amounts=[], labels=[title];
+    if(income) {
+      amounts.push(`<span class="income">+${money(income)}</span>`);
+      labels.push('Kirim '+cash(income));
+    }
+    if(expense) {
+      amounts.push(`<span class="negative">−${money(expense)}</span>`);
+      labels.push('Chiqim '+cash(expense));
+    }
+    return `<h3 class="lg-day" aria-label="${esc(labels.join(', '))}"><span>${title}</span><span class="lg-day-totals">${amounts.join(' / ')}</span></h3>`;
+  }
+  function groups(entries,back,limit) {
     let last='',html='';
-    for(const e of entries) {
+    for(let i=0;i<Math.min(entries.length,limit);i++) {
+      const e=entries[i];
       if(e.day!==last) {
         if(last) html+='</div>';
-        html+=`<h3>${e.day===today()?'Bugun · ':''}${dayName(e.day)}</h3><div class="card lg-list">`; last=e.day;
+        // Include the entire day even if the row limit cuts through it.
+        let end=i+1;
+        while(end<entries.length && entries[end].day===e.day)end++;
+        html+=dayHeading(e.day,entries.slice(i,end))+'<div class="card lg-list">';
+        last=e.day;
       }
       const c=index.cats.get(e.categoryID), status=e.planned ? TYPES.planned : isLoan(e) && !e.loanID ? LOAN_STATES[loanStatus(e)] : '';
       const subtitle=e.dueDay && remaining(e)>0 ? 'Qaytarish muddati · '+dayName(e.dueDay) : e.note || c.archived ? catLabel(c) : '';
@@ -385,8 +403,8 @@
       if(state.entries.some(e=>e.dueDay>=today() && remaining(e)>0) && App.permissions && !App.permissions().notifications) html+=button('Qarz eslatmalari uchun bildirishnomaga ruxsat bering',()=>App.notificationSettings(),'lg-warning');
       html+=button('Yozuvlar tarixi '+glyph('chevron',18),()=>startHistory(false),'lg-heading-button');
       if(f.pay || state.mode==='salary' || f.months.includes(today().slice(0,7))) {
-        const recent=entries.filter(e=>!e.loanID).slice(0,5);
-        html+=recent.length ? groups(recent,home) : emptyCard(`Bu ${f.pay?'davr':'oy'}da yozuvlar yo‘q`,'Kirim yoki chiqimni kiritish uchun «Yozuv qo‘shish»ni bosing.');
+        const recent=entries.filter(e=>!e.loanID);
+        html+=recent.length ? groups(recent,home,5) : emptyCard(`Bu ${f.pay?'davr':'oy'}da yozuvlar yo‘q`,'Kirim yoki chiqimni kiritish uchun «Yozuv qo‘shish»ni bosing.');
       }
       return html+'<div class="lg-footer">'+undoBar()+button(glyph('plus',18)+' Yozuv qo‘shish',add,'primary lg-wide')+'</div>';
     },undefined,home,{actions:[headIcon('Oy hisoboti','chart',()=>startReport(f)),headIcon('Hisob sozlamalari','sliders',startSettings)]});
@@ -524,7 +542,7 @@
       if(labels.length)html+=button(esc(labels.join(' · '))+' ⊗',reset,'lg-filter-badge','aria-label="Filtrlarni tozalash"');
       if(h.options.type==='planned')html+=card(detail(`${rows.length} ta reja`,cash(totals(rows).planned)));
       if(!rows.length)html+=emptyCard('Yozuv topilmadi',h.query?'Boshqa izoh yoki kategoriya nomini qidiring.':'Boshqa davr, kategoriya yoki yozuv turini tanlang.')+(h.query?button('Qidiruvni tozalash',()=>{h.query='';historyPage();},'lg-flat'):'');
-      else html+=groups(rows.slice(0,h.limit),historyPage);
+      else html+=groups(rows,historyPage,h.limit);
       if(rows.length>h.limit)html+=button('Yana ko‘rsatish',()=>{h.limit+=80;updateResults();},'lg-wide');
       return html;
     }

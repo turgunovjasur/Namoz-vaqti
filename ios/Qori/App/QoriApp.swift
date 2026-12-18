@@ -368,6 +368,23 @@ private struct HisobHistoryPreview: View {
     }
 
     private static func makeStore(sampleLoans: Bool) -> LedgerStore {
+        if ProcessInfo.processInfo.arguments.contains("-sampleDailyTotals") {
+            let store = LedgerStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+            func add(_ day: String, _ category: String, _ amount: String, _ note: String) {
+                let date = LedgerDate.date(LedgerMonth().key + "-" + day)!
+                let kind: LedgerKind = category.hasPrefix("income.") ? .income : .expense
+                store.saveEntry(kind: kind, amount: amount, categoryID: category, note: note, date: date)
+            }
+            add("05", "income.gift", "800000", "Sovg‘a")
+            add("06", "expense.shopping", "125000", "Bozor")
+            add("07", "expense.transport", "100000", "Taksi")
+            add("07", "expense.shopping", "250000", "Bozor")
+            add("07", "income.salary", "1500000", "Oylik")
+            add("08", "expense.other", "883", "Xizmat haqi")
+            add("08", "expense.transport", "1500", "Avtobus")
+            add("08", "income.extra", "15772", "Keshbek")
+            return store
+        }
         guard sampleLoans else {
             return LedgerStore(directory: URL.cachesDirectory.appendingPathComponent("HisobHistoryPreview"))
         }
