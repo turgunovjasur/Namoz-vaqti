@@ -120,19 +120,20 @@ struct ReaderSettings: View {
                     Text("Arabcha yozuv").font(.headline)
                     ReadingPicker(label: "Arabcha yozuv", selection: prefs.$script) { $0 == .uthmani ? "Rangli tajvid" : $0.rawValue }
                 }.padding().background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Qiroat").font(.headline)
-                    ForEach(Reciter.allCases) { q in
-                        Button { prefs.reciter = q } label: {
-                            HStack {
-                                Text(q.name).foregroundStyle(Palette.ink); Spacer()
-                                Image(systemName: prefs.reciter == q ? "largecircle.fill.circle" : "circle")
-                            }.frame(minHeight: AppControl.minimumHeight).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                        .accessibilityAddTraits(prefs.reciter == q ? .isSelected : [])
-                    }
-                }.padding().background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
             }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Qiroat").font(.headline)
+                ForEach(Reciter.allCases) { q in
+                    Button { prefs.reciter = q } label: {
+                        HStack {
+                            Text(q.name).foregroundStyle(Palette.ink); Spacer()
+                            Image(systemName: prefs.reciter == q ? "largecircle.fill.circle" : "circle")
+                        }.frame(minHeight: AppControl.minimumHeight).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    .accessibilityLabel(q.name)
+                    .accessibilityAddTraits(prefs.reciter == q ? .isSelected : [])
+                }
+            }.padding().background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
         }.padding(.bottom, 16)
     }
 }

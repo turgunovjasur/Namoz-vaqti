@@ -2,6 +2,10 @@
 
 Telegram orqali tarqatiladigan fayl — `output/android/Yordamchi-1.1.apk`. Minimal tizim Android 8.0 (API 26). Ekranlar telefondagi Android System WebView orqali ochiladi. Qur’on matnlari, tajvid shriftlari, ikkita kitob va hududlar ro‘yxati APK ichiga joylanadi. Hisob, eslatma va o‘qish ma’lumotlari ilovaning xususiy papkasida saqlanadi.
 
+## Qori
+
+**Mushaf**da oyatni bosib turing va **Tinglash**ni tanlang. Faqat tanlangan oyat ijro etiladi. **To‘xtatish**ni bossangiz, panelni yopsangiz yoki boshqa oyatni tanlasangiz, qiroat to‘xtaydi. Qorini **O‘qish sozlamalari → Qiroat** bo‘limida tanlang. Audioni yuklash uchun internet kerak.
+
 ## APK yig‘ish
 
 JDK 17 yoki 21, Python 3.9+, Android SDK Platform 35 va Build Tools 35.0.0 kerak. Loyiha ildizida quyidagi buyruq APKni yig‘adi, tekislaydi va imzosini tekshiradi.

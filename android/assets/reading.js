@@ -182,7 +182,7 @@
         return `<span class="rd-qword" id="rv-${v.s}-${v.n}" data-key="${v.key}" ${interactive?'role="button" tabindex="0"':''}>${arabic(v,prefs,true)}</span>${footer || (br?'<br>':' ')}`;
       }
       const title=(multiSurah && v.name?v.name+' · ':'')+v.n+'-oyat';
-      const audio=`<button class="rd-play" data-act="audio" data-val="${v.key}" aria-label="${esc(title)}ni tinglash"><i>${glyph('play',16)}</i><span>${esc(title)}</span></button>`;
+      const audio=recitationButton(v.key,title);
       const mark=vird?'':`<button class="rd-icon rd-verse-mark" data-act="bookmark" data-val="${v.key}" aria-label="${v.n}-oyatni saqlash" ${saved.has(v.key)?'disabled':''}>${glyph('bookmark',19)}</button>`;
       const note=prefs.translation&&v.note?`<button class="rd-note" data-act="note" data-val="${v.key}" aria-expanded="false">Izoh ${glyph('chevron',12)}</button>`:'';
       return `<article class="rd-verse" id="rv-${v.s}-${v.n}" data-key="${v.key}">
@@ -197,10 +197,15 @@
     return `<div class="rd-sheet rd-${prefs.background} ${interactive?'':'rd-sample'}" style="--arabic-size:${prefs.size}px;--translation-size:${prefs.translationSize}px">
       <div ${mushaf?`class="rd-mushaf rd-arabic" dir="rtl" style="text-align:${prefs.align}"`:'class="rd-verses"'}>${readerBody(verses,prefs,interactive,vird)}</div></div>`;
   }
+  function recitationButton(key,title,inPanel=false) {
+    return `<button class="rd-play" data-act="audio" data-val="${key}" aria-label="${esc(title)}ni tinglash"><i>${glyph('play',16)}</i><span>${inPanel?'Tinglash':esc(title)}</span></button>`;
+  }
   function playState(button,state) {
     const icon=state==='loading'?'<span class="rd-spinner"></span>':glyph(state==='playing'?'stop':'play',16);
     button.querySelector('i').innerHTML=icon;
-    button.setAttribute('aria-label',state==='idle'?button.querySelector('span').textContent+'ni tinglash':'Qiroatni to‘xtatish');
+    button.dataset.listenLabel ||= button.getAttribute('aria-label');
+    button.setAttribute('aria-label',state==='idle'?button.dataset.listenLabel:'Qiroatni to‘xtatish');
+    if(button.closest('.rd-markbar'))button.lastElementChild.textContent=state==='idle'?'Tinglash':'To‘xtatish';
     button.dataset.state=state;
   }
   let replayAudio,playingKey='',audioVersion=0;
@@ -264,7 +269,7 @@
         releaseHeadphones();
       }
     }
-    if(!replayAudio || replayAudio.src!==url)replayAudio=new Audio(url);
+    if(!replayAudio || replayAudio.error || replayAudio.src!==url)replayAudio=new Audio(url);
     const audio=replayAudio;
     audio.onended=()=>{if(version===audioVersion)stopAudio();};
     audio.onerror=()=>{if(version===audioVersion){stopAudio();App.toast('Qiroatni eshitib bo‘lmadi. Internet aloqasini tekshiring.');}};
@@ -301,8 +306,8 @@
           $('rd-num').oninput=e=>{const n=Number(e.target.value);submit.disabled=!Number.isInteger(n)||n<1||n>verses.length;};$('rd-num').focus();},
         cancelJump:()=>$('rd-jump').close(),
         go:()=>{const v=verses[Number($('rd-num').value)-1];if(!v)return App.toast(`1–${verses.length} orasidagi raqamni kiriting.`);$('rd-jump').close();go(v,true);hideControls();},
-        bookmark:(key,b)=>{saveVerse(key);b.disabled=true;if(b.closest('#rd-markbar'))closeBookmark();},
-        close:()=>closeBookmark(),note:(_,b)=>{const note=b.closest('article').querySelector('.rd-comment');note.hidden=!note.hidden;b.setAttribute('aria-expanded',!note.hidden);},
+        bookmark:(key,b)=>{saveVerse(key);b.disabled=true;if(b.closest('#rd-markbar'))closeVersePanel();},
+        close:()=>closeVersePanel(),note:(_,b)=>{const note=b.closest('article').querySelector('.rd-comment');note.hidden=!note.hidden;b.setAttribute('aria-expanded',!note.hidden);},
         audio:(key,b)=>playVerse(key,b,prefs),complete:()=>confirmVirdPage(target)
       },{kind:'immersive',fullscreen:!!target.p&&prefs.layout==='mushaf'});
       root.classList.add('rd-'+prefs.background);
@@ -312,8 +317,14 @@
       if(meta)meta.content=dark?'#191c1b':prefs.background==='green'?'#d7e4d4':'#f2e4c6';
       let scrollTimer,barTimer,railTimer,longTimer,holding=false,ignoreTap=false,downX,downY,dragging=false,railIndex=0;
       function hideControls(){if($('rd-jump')?.open)return;toolbar.hidden=true;if(confirm&&mushaf)confirm.hidden=true;}
-      function reveal(){closeBookmark();toolbar.hidden=false;if(confirm)confirm.hidden=false;clearTimeout(barTimer);barTimer=setTimeout(hideControls,3000);}
-      function closeBookmark(){const bar=$('rd-markbar');if(bar)bar.hidden=true;root.querySelector('.rd-picked')?.classList.remove('rd-picked');}
+      function reveal(){closeVersePanel();toolbar.hidden=false;if(confirm)confirm.hidden=false;clearTimeout(barTimer);barTimer=setTimeout(hideControls,3000);}
+      function closeVersePanel(){
+        const bar=$('rd-markbar');
+        if(!bar || bar.hidden)return;
+        stopAudio();
+        bar.hidden=true;
+        root.querySelector('.rd-picked')?.classList.remove('rd-picked');
+      }
       function position(v) {current=v;if(!target.p)App.set('qori.position',{s:v.s,n:v.n});}
       function go(v,highlight) {
         position(v);
@@ -321,21 +332,26 @@
         el.scrollIntoView({block:'start'});
         if(highlight){el.classList.add('rd-highlight');setTimeout(()=>el.classList.remove('rd-highlight'),2200);}
       }
-      function bookmarkOptions(el) {
+      function showVersePanel(el) {
+        if(el.classList.contains('rd-picked'))return;
         const key=el.dataset.key,[s,n]=key.split(':').map(Number),bar=$('rd-markbar'),saved=savedVerses().includes(key);
-        closeBookmark();hideControls();el.classList.add('rd-picked');bar.hidden=false;
-        bar.innerHTML=`<div>${icon('close','Yopish','close')}<b>${esc(db.surahs[s-1].name)} · ${n}-oyat</b></div><button class="primary rd-labeled" data-act="bookmark" data-val="${key}" ${saved?'disabled':''}>${glyph('bookmark',19)}${saved?'Saqlangan':'Saqlash'}</button>`;
+        const title=`${db.surahs[s-1].name} · ${n}-oyat`;
+        root.querySelector('.rd-bookmark-hint')?.remove();
+        closeVersePanel();hideControls();el.classList.add('rd-picked');bar.hidden=false;
+        bar.innerHTML=`<div>${icon('close','Yopish','close')}<b>${esc(title)}</b></div>
+          <div class="rd-selection-actions">${recitationButton(key,title,true)}
+          <button class="primary rd-labeled" data-act="bookmark" data-val="${key}" ${saved?'disabled':''}>${glyph('bookmark',19)}${saved?'Saqlangan':'Saqlash'}</button></div>`;
       }
       root.querySelector('.rd-sheet').addEventListener('click',e=>{
         if(ignoreTap){ignoreTap=false;return;}
         if(!e.target.closest('button'))reveal();
       });
       if(mushaf) {
-        mushaf.oncontextmenu=e=>{const el=e.target.closest('[data-key]');if(el){e.preventDefault();ignoreTap=true;bookmarkOptions(el);}};
-        mushaf.onpointerdown=e=>{ignoreTap=false;const el=e.target.closest('[data-key]');if(!el)return;downX=e.clientX;downY=e.clientY;holding=true;longTimer=setTimeout(()=>{if(holding){ignoreTap=true;bookmarkOptions(el);}},500);};
+        mushaf.oncontextmenu=e=>{const el=e.target.closest('[data-key]');if(el){e.preventDefault();ignoreTap=true;showVersePanel(el);}};
+        mushaf.onpointerdown=e=>{ignoreTap=false;const el=e.target.closest('[data-key]');if(!el)return;downX=e.clientX;downY=e.clientY;holding=true;longTimer=setTimeout(()=>{if(holding){ignoreTap=true;showVersePanel(el);}},500);};
         mushaf.onpointermove=e=>{if(holding&&Math.hypot(e.clientX-downX,e.clientY-downY)>8){holding=false;clearTimeout(longTimer);}};
         mushaf.onpointerup=mushaf.onpointercancel=()=>{holding=false;clearTimeout(longTimer);};
-        mushaf.onkeydown=e=>{const el=e.target.closest('[data-key]');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();bookmarkOptions(el);}};
+        mushaf.onkeydown=e=>{const el=e.target.closest('[data-key]');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();showVersePanel(el);}};
       }
       function showRail(index){
         if(!railEl)return;
@@ -361,7 +377,7 @@
         },75);
       }
       if(mushaf && !App.get('qori.bookmarkHint',false)){
-        const hint=document.createElement('div');hint.className='rd-bookmark-hint';hint.textContent='Oyatni saqlash uchun undagi biror so‘zni bosib turing.';root.append(hint);
+        const hint=document.createElement('div');hint.className='rd-bookmark-hint';hint.textContent='Oyatni tinglash yoki saqlash uchun uni bosib turing.';root.append(hint);
         App.set('qori.bookmarkHint',true);setTimeout(()=>hint.remove(),5000);
       }
       position(current);barTimer=setTimeout(hideControls,3000);
@@ -394,8 +410,8 @@
       const controls=card(`<strong class="rd-sample-title">Fotiha · ${sample.length===3?'1–3-oyatlar':'1-oyat'}</strong>`+sheet(sample,p,false))+
         card(`<h3>O‘qish foni</h3><div class="rd-colors">${bg}</div>`)+card(readerControls)+
         card(step('Arabcha matn kattaligi',p.size,'size',[24,30,36])+(p.layout==='verse'?check('translation','Tarjimani ko‘rsatish',p.translation)+(p.translation?step('Tarjima kattaligi',p.translationSize,'translationSize',[13,16,20]):''):''),'rd-formgroup')+
-        (p.layout==='verse'?card(segments('script','Arabcha yozuv',[['tajwid','Rangli tajvid'],['simple','Imloviy']],p.script))+
-        card('<h3>Qiroat</h3>'+reciters.map(([id,label])=>`<label class="rd-check">${esc(label)}<input type="radio" name="reciter" value="${id}" ${p.reciter===id?'checked':''}></label>`).join('')):'');
+        (p.layout==='verse'?card(segments('script','Arabcha yozuv',[['tajwid','Rangli tajvid'],['simple','Imloviy']],p.script)):'')+
+        card('<h3>Qiroat</h3>'+reciters.map(([id,label])=>`<label class="rd-check">${esc(label)}<input type="radio" name="reciter" value="${id}" ${p.reciter===id?'checked':''}></label>`).join(''));
       const save=(key,value)=>{if(key==='layout'&&bookmarkTarget)delete bookmarkTarget.layout;App.set('qori.reading',{...App.get('qori.reading',{}),[key]:value});draw();};
       const root=page('qori','qSettings','O‘qish sozlamalari',controls,back,{background:key=>save('background',key),step:key=>{const [prop,n]=key.split(':');save(prop,Number(n));}},{kind:'sheet'});
       root.onchange=e=>{const el=e.target;save(el.name||el.id,el.type==='checkbox'?el.checked:el.value);};

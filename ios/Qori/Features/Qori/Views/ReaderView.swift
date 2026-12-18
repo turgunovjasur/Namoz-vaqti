@@ -455,11 +455,11 @@ struct ReaderView: View {
         .overlay(alignment: .bottom) {
             if layout == .mushaf {
                 if let selectedIndex, verses.indices.contains(selectedIndex) {
-                    bookmarkPanel(for: verses[selectedIndex])
+                    versePanel(for: verses[selectedIndex])
                 } else if let onComplete, backVisible || voiceOverEnabled {
                     VirdPageConfirmation(action: onComplete)
                 } else if displaysHint {
-                    Text("Oyatni saqlash uchun undagi biror so‘zni bosib turing.")
+                    Text("Oyatni tinglash yoki saqlash uchun uni bosib turing.")
                         .font(.subheadline).padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.control))
                         .padding().allowsHitTesting(false)
                 }
@@ -502,7 +502,8 @@ struct ReaderView: View {
         .accessibilityAction(.escape) { dismiss() }
         .onAppear { savePosition(currentVerse) }
         .onDisappear { audio.stop() }
-        .onChange(of: preferences.layout) { _ in audio.stop() }
+        .onChange(of: selectedIndex) { _ in audio.stop() }
+        .onChange(of: layout) { _ in audio.stop() }
         .onChange(of: menus.preferences) { value in if !value.contains(.qori) { audio.stop() } }
         .alert("Qiroatni eshitib bo‘lmadi", isPresented: $audio.failed) {
             Button("Yopish") {}
@@ -567,24 +568,30 @@ struct ReaderView: View {
         .background(Color.black, ignoresSafeAreaEdges: [])
     }
 
-    private func bookmarkPanel(for verse: Verse) -> some View {
+    private func versePanel(for verse: Verse) -> some View {
         let saved = bookmarks.contains(verse)
+        let title = "\(surahNames[verse.surahID] ?? readerTitle) · \(verse.id)-oyat"
+        let actions = fontScale > 1.1 ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
         return VStack(spacing: 8) {
             HStack {
                 SheetCloseButton { selectedIndex = nil }
                 Spacer()
-                Text("\(surahNames[verse.surahID] ?? readerTitle) · \(verse.id)-oyat").font(.headline)
+                Text(title).font(.headline)
                 Spacer()
                 Color.clear.frame(width: AppControl.minimumHeight, height: 1)
             }
-            Button {
-                bookmarks.save(verse)
-                selectedIndex = nil
-            } label: {
-                Label(saved ? "Saqlangan" : "Saqlash", systemImage: saved ? "bookmark.fill" : "bookmark")
+            actions {
+                recitationButton(for: verse, title: title)
+                    .accessibilityIdentifier("qori.listen.\(verse.surahID).\(verse.id)")
+                Button {
+                    bookmarks.save(verse)
+                    selectedIndex = nil
+                } label: {
+                    Label(saved ? "Saqlangan" : "Saqlash", systemImage: saved ? "bookmark.fill" : "bookmark")
+                }
+                .buttonStyle(AppPrimaryButtonStyle())
+                .disabled(saved).accessibilityIdentifier("qori.bookmark.save")
             }
-            .buttonStyle(AppPrimaryButtonStyle())
-            .disabled(saved).accessibilityIdentifier("qori.bookmark.save")
         }
         .padding(.horizontal).padding(.bottom, 12)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.card))
@@ -665,29 +672,45 @@ struct ReaderView: View {
         }
     }
 
-    private func verseCard(_ verse: Verse, index: Int) -> some View {
+    private func recitationButton(for verse: Verse, title: String) -> some View {
         let active = audio.isActive(surah: verse.surahID, verse: verse.id)
+        let loading = active && audio.isLoading
+        let icon = Group {
+            if loading {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: active ? "stop.fill" : "play.fill")
+            }
+        }.frame(width: 28, height: 28)
+        return Button {
+            audio.toggle(surah: verse.surahID, verse: verse.id, reciter: preferences.reciter)
+        } label: {
+            if layout == .mushaf {
+                HStack(spacing: 6) {
+                    icon
+                    Text(active ? "To‘xtatish" : "Tinglash").font(.headline)
+                }
+                .frame(maxWidth: .infinity, minHeight: AppControl.primaryHeight)
+                .background(Palette.green.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.primaryButton))
+                .contentShape(Rectangle())
+            } else {
+                HStack(spacing: 6) {
+                    icon.background(Palette.green.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
+                    Text(title).font(.subheadline.weight(.semibold))
+                }.frame(minHeight: AppControl.minimumHeight).contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain).foregroundStyle(Palette.green)
+        .accessibilityLabel(active ? "Qiroatni to‘xtatish" : "\(title)ni tinglash")
+        .accessibilityValue(loading ? "Yuklanmoqda" : "")
+    }
+
+    private func verseCard(_ verse: Verse, index: Int) -> some View {
         let title = (surahNames.count > 1 ? (surahNames[verse.surahID] ?? "") + " · " : "") + "\(verse.id)-oyat"
         return VStack(alignment: .leading, spacing: 4) {
             VerseText(verse: verse)
             HStack(spacing: 8) {
-                Button {
-                    audio.toggle(surah: verse.surahID, verse: verse.id, reciter: preferences.reciter)
-                } label: {
-                    HStack(spacing: 6) {
-                        Group {
-                            if active && audio.isLoading {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Image(systemName: active ? "stop.fill" : "play.fill")
-                            }
-                        }.frame(width: 28, height: 28)
-                            .background(Palette.green.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
-                        Text(title).font(.subheadline.weight(.semibold))
-                    }.frame(minHeight: AppControl.minimumHeight).contentShape(Rectangle())
-                }
-                .accessibilityLabel(active ? "Qiroatni to‘xtatish" : "\(title)ni tinglash")
-                .accessibilityValue(active && audio.isLoading ? "Yuklanmoqda" : "")
+                recitationButton(for: verse, title: title)
                 Spacer()
                 if verseReferences == nil {
                     let saved = bookmarks.contains(verse)

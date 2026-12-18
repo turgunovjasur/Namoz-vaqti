@@ -72,6 +72,50 @@ final class QoriTajwidUITests: XCTestCase {
         app.buttons["O‘tish"].tap()
     }
 
+    func testMushafRecitationFollowsTheSelectedVerse() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["VIRD_UI_TEST_SESSION"] = UUID().uuidString
+        app.launchArguments = ["-qori.selected", "1", "-qori.readingLayout", "Mushaf",
+                               "-qori.mushafVerseStart", "newLine", "-qori.arabicSize", "30",
+                               "-qori.mushafAlignment", "right"]
+        app.launch()
+        app.tabBars.buttons["Qori"].tap()
+        app.buttons["qori.surah.1"].tap()
+        let reader = app.descendants(matching: .any)["qori.mushaf.1"].firstMatch
+        XCTAssertTrue(reader.waitForExistence(timeout: 8))
+        let second = app.buttons["qori.listen.1.2"]
+        XCTAssertFalse(second.exists)
+        func selectLine(_ y: CGFloat) {
+            reader.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0))
+                .withOffset(CGVector(dx: 0, dy: y)).press(forDuration: 0.8)
+        }
+        selectLine(95)
+        XCTAssertTrue(second.waitForExistence(timeout: 4))
+        XCTAssertEqual(second.label, "Fotiha · 2-oyatni tinglash")
+        XCTAssertTrue(app.buttons["qori.bookmark.save"].isEnabled)
+        let panel = XCTAttachment(screenshot: app.screenshot())
+        panel.name = "Mushaf-tinglash"
+        panel.lifetime = .keepAlways
+        add(panel)
+        second.tap()
+        XCTAssertEqual(second.label, "Qiroatni to‘xtatish")
+        second.tap()
+        XCTAssertEqual(second.label, "Fotiha · 2-oyatni tinglash")
+        selectLine(152)
+        let third = app.buttons["qori.listen.1.3"]
+        XCTAssertTrue(third.waitForExistence(timeout: 4))
+        XCTAssertFalse(second.exists)
+        XCTAssertEqual(third.label, "Fotiha · 3-oyatni tinglash")
+        app.buttons["qori.bookmark.save"].tap()
+        XCTAssertFalse(third.exists)
+        selectLine(152)
+        XCTAssertFalse(app.buttons["qori.bookmark.save"].isEnabled)
+        XCTAssertTrue(third.isHittable)
+        app.buttons["Yopish"].tap()
+        XCTAssertFalse(third.exists)
+    }
+
     func testTranslationBookmarkAndResumeAtBaqara183() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -540,6 +584,8 @@ final class QoriTajwidUITests: XCTestCase {
         byVerse.tap()
         byVerse.press(forDuration: 0.15, thenDragTo: mushaf)
         XCTAssertTrue(mushaf.isSelected)
+        XCTAssertTrue(app.buttons["Mishari Alafasiy"].exists)
+        XCTAssertTrue(app.buttons["Mahmud Xalil Husariy"].exists)
         let sample = app.staticTexts["qori.tajwid.1.1"]
         for alignment in ["O‘ngga", "O‘rtaga", "To‘liq"] {
             for start in ["Davomidan", "Yangi qatordan"] {
@@ -565,7 +611,7 @@ final class QoriTajwidUITests: XCTestCase {
         openSurah(1)
         let page = app.descendants(matching: .any)["qori.mushaf.1"].firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 8))
-        XCTAssertFalse(app.buttons["O‘qish sozlamalari"].exists)
+        XCTAssertTrue(app.buttons["qori.reader.settings"].waitForNonExistence(timeout: 6))
         XCTAssertFalse(app.buttons["Qori sozlamalari"].exists)
         XCTAssertFalse(app.buttons["app.settings"].exists)
         XCTAssertTrue(page.label.contains("ٱلضَّآلِّينَ"))

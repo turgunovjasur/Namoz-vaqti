@@ -111,8 +111,11 @@ main:has(.rd-view-reader){padding:0!important;background:var(--paper);scroll-pad
 .rd-reader-bar strong{flex:1;line-height:1.05;font-size:22px}
 .rd-reader-bar small{display:block;color:white;font-size:12px;font-weight:400}
 .rd-root .rd-markbar,.rd-bookmark-hint{position:fixed;bottom:6px;left:12px;right:12px;max-width:640px;margin:auto;background:color-mix(in srgb,var(--card) 90%,transparent);border-radius:16px;padding:8px 16px 12px;color:var(--ink);backdrop-filter:blur(14px);z-index:5}
-.rd-markbar>div{display:flex;align-items:center;justify-content:center;position:relative;min-height:44px}
+.rd-markbar>div:first-child{display:flex;align-items:center;justify-content:center;position:relative;min-height:44px;padding-inline:44px;text-align:center}
 .rd-markbar>div .rd-icon{position:absolute;left:0}
+.rd-selection-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.3em),1fr));gap:10px;margin-top:8px}
+.rd-selection-actions .rd-play{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0;border:0;border-radius:16px;background:color-mix(in srgb,var(--green) 12%,transparent);color:var(--green);font-weight:650}
+.rd-selection-actions .rd-play i{background:none}
 .rd-bookmark-hint{bottom:16px;text-align:center;font-size:15px;pointer-events:none}
 .rd-confirm-page{position:fixed;bottom:0;left:0;right:0;padding:6px 16px;background:var(--reading-bg);z-index:4}
 .rd-confirm-page .primary{max-width:700px;margin:auto}

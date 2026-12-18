@@ -203,7 +203,7 @@ final class MushafReaderPane: UIView, UITextViewDelegate {
             tap.require(toFail: press)
             reader.addGestureRecognizer(tap)
         } else {
-            reader.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Oyatni saqlash") { [weak self] _ in
+            reader.accessibilityCustomActions = [UIAccessibilityCustomAction(name: "Oyatni tinglash yoki saqlash") { [weak self] _ in
                 guard let self, !self.lines.isEmpty else { return false }
                 self.onSelectVerse?(self.rail.current - 1)
                 return true
