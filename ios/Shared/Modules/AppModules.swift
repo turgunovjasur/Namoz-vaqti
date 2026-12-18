@@ -77,12 +77,38 @@ enum WidgetAppearance: String, Codable, CaseIterable, Identifiable {
 enum WidgetCatalog {
     static let modules: [AppModule] = [.namoz, .hisob, .eslatmalar, .nasihat]
     static func sizes(for module: AppModule) -> [WidgetSize] {
-        switch module { case .qori: return []; case .hisob: return [.small, .medium]; default: return WidgetSize.allCases }
+        module == .qori ? [] : WidgetSize.allCases
     }
     static func kind(for module: AppModule) -> String {
         module == .namoz ? "QoriNextPrayer" : "Yordamchi." + module.rawValue
     }
     static let addEntryURL = URL(string: "qori-namoz://hisob/add")!
+    static func voiceDraftURL(_ id: UUID) -> URL {
+        AppModule.hisob.url.appendingPathComponent("draft").appendingPathComponent(id.uuidString)
+    }
+    static func voiceDraftID(_ url: URL) -> UUID? {
+        let parts = url.pathComponents
+        guard url.scheme == "qori-namoz", url.host == "hisob", parts.count == 3, parts[1] == "draft" else { return nil }
+        return UUID(uuidString: parts[2])
+    }
+}
+
+enum LedgerWidgetVoiceState: Codable, Equatable {
+    static let recordingLimit: TimeInterval = 120
+    static let confirmationDuration: TimeInterval = 1
+    case recording(UUID, started: Date)
+    case saved(UUID, analyzing: Bool)
+    case audioOnly(UUID)
+    case analysisFailed(UUID)
+    case ready(UUID)
+    case startFailed
+
+    var draftID: UUID? {
+        switch self {
+        case let .saved(id, _), let .ready(id), let .audioOnly(id), let .analysisFailed(id): return id
+        case .recording, .startFailed: return nil
+        }
+    }
 }
 
 enum WidgetCountdown {
@@ -114,6 +140,22 @@ struct DashboardSnapshot: Codable, Equatable {
         var note: String
         var due: Date
     }
+    struct VoiceDraft: Codable, Equatable, Identifiable {
+        var id: UUID
+        var createdAt: Date
+    }
+    var voiceEnabled = false
+    var voiceRecordOnly = false
+    var recentVoiceDrafts: [VoiceDraft] = []
+    var voiceConfirmationUntil: Date?
+    var voiceConfirmationDraftID: UUID?
+
+    func visibleVoiceDrafts(at date: Date) -> [VoiceDraft] {
+        let hiddenID = voiceConfirmationUntil.map { date < $0 } == true ? voiceConfirmationDraftID : nil
+        return Array(recentVoiceDrafts.filter { $0.id != hiddenID }
+            .sorted { $0.createdAt > $1.createdAt }.prefix(2))
+    }
+    var voiceState: LedgerWidgetVoiceState?
     var advice: [Advice] = []
     var reminders: [Reminder] = []
     var date = Date()
@@ -132,9 +174,15 @@ struct DashboardSnapshot: Codable, Equatable {
         reminders.filter { $0.due <= date }.sorted { $0.due == $1.due ? $0.id < $1.id : $0.due > $1.due }
     }
     init() {}
-    enum CodingKeys: String, CodingKey { case advice, reminders, date }
+    enum CodingKeys: String, CodingKey { case advice, reminders, date, voiceEnabled, voiceRecordOnly, recentVoiceDrafts, voiceState, voiceConfirmationUntil, voiceConfirmationDraftID }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        voiceEnabled = try c.decodeIfPresent(Bool.self, forKey: .voiceEnabled) ?? false
+        voiceRecordOnly = try c.decodeIfPresent(Bool.self, forKey: .voiceRecordOnly) ?? false
+        recentVoiceDrafts = try c.decodeIfPresent([VoiceDraft].self, forKey: .recentVoiceDrafts) ?? []
+        voiceConfirmationDraftID = try c.decodeIfPresent(UUID.self, forKey: .voiceConfirmationDraftID)
+        voiceConfirmationUntil = try c.decodeIfPresent(Date.self, forKey: .voiceConfirmationUntil)
+        voiceState = try c.decodeIfPresent(LedgerWidgetVoiceState.self, forKey: .voiceState)
         advice = try c.decodeIfPresent([Advice].self, forKey: .advice) ?? []
         reminders = try c.decodeIfPresent([Reminder].self, forKey: .reminders) ?? []
         date = try c.decodeIfPresent(Date.self, forKey: .date) ?? .distantPast

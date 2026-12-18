@@ -18,6 +18,7 @@
 		0B260B6D0245F2E3103D9044 /* PrayerWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F320A1C2EFB181AC765851F /* PrayerWidgetSnapshot.swift */; };
 		176AAF2D777FB2F45DCF25BC /* Views/ReminderSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24B07F3DEA0381CA677302AB /* Views/ReminderSettingsView.swift */; };
 		18A56625046C0FCF90D77BA4 /* LedgerEntryEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 664627787F96773A78B4A236 /* LedgerEntryEditor.swift */; };
+		72E985FB611A4D9884D6125A /* LedgerVoiceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FCDECB3345C48FA88594941 /* LedgerVoiceViews.swift */; };
 		201801B97F78F36248B28E33 /* Tests/HisobUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93D074AC97637DAEACF9335E /* Tests/HisobUITests.swift */; };
 		2489AF516E86EF32ECC4352B /* prayer-regions.json in Resources */ = {isa = PBXBuildFile; fileRef = BBF29B5481D6B2BF3C4024FD /* prayer-regions.json */; };
 		26E7E4E7684D20AB9750CF9B /* Shared/Modules/AppModules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 403FA4AA2D0D95D5692AC948 /* Shared/Modules/AppModules.swift */; };
@@ -35,6 +36,7 @@
 		3C8AB7F07E83473DB611AB3F /* InputKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CED12C760C6C49F68CEBFE26 /* InputKeyboard.swift */; };
 		4345C28174DDB97A247BA0D2 /* AdviceDownloadButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81AAD3608C8AF874EB176725 /* AdviceDownloadButton.swift */; };
 		43ADE73EDC520F6E1F9CAFDB /* Views/ReminderListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9CD83DE4D5F0E9851E0D7BF /* Views/ReminderListView.swift */; };
+		A12BE129B2CF4082BB3BD3CE /* Views/ReminderChecklistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A11424CEE0140FD93A091AE /* Views/ReminderChecklistView.swift */; };
 		43BC8C33DDD7E9FA17BEC0D9 /* Shared/Modules/AppModules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 403FA4AA2D0D95D5692AC948 /* Shared/Modules/AppModules.swift */; };
 		47C178072D9C92B002B14A64 /* AdviceCatalogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB850F1A85E102C300BEDC2A /* AdviceCatalogView.swift */; };
 		4A20F2612D6127BC25D97EE4 /* LedgerHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A44B7EC882F72F04E98DB20 /* LedgerHistoryView.swift */; };
@@ -45,11 +47,13 @@
 		62758EA546F99222F57FC29B /* Quran.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C8E8C0DB26A6EA9BF8874B0 /* Quran.swift */; };
 		6F164ED2CE104FD693606D57 /* VirdPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95DD71B601AC42DBA6907678 /* VirdPlan.swift */; };
 		6532130054473F8C6FDDD6D5 /* WidgetSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E08B7AF38E231BE56F7D22DB /* WidgetSettings.swift */; };
+		03A0DAFEF4EC42959F38DD8B /* LedgerRecordingActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 979DE8C5DB2D4CB59F587842 /* LedgerRecordingActivity.swift */; };
 		6A4A15389FF64CE684198F97 /* PrayerAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0EF426A1B894A3CA0E7AC33 /* PrayerAlerts.swift */; };
 		AE1811000000000000000005 /* PrayerAlertPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1811000000000000000006 /* PrayerAlertPlan.swift */; };
 		6F089F277C77C8C82A9DA041 /* AdvicePDFView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48B437B203268BA0535336D /* AdvicePDFView.swift */; };
 		6FDF293A7D84C9B56FD550F5 /* ReaderSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 215A0DDB22FD055651492035 /* ReaderSettings.swift */; };
 		74C4940AB591A7B34B3E0A21 /* NextPrayerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A59BCA3EC92F8172DBC13AE3 /* NextPrayerWidget.swift */; };
+		CE6E2601BE7E4D9584AE0CB0 /* LedgerRecordingWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8238BE67DD1944319E2DEA43 /* LedgerRecordingWidget.swift */; };
 		7739FC06C53453A98451F71D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7C585F213EC9ED8C1ACE50E8 /* Assets.xcassets */; };
 		79EEDD734D4D102F6D2E5E0D /* Services/ReminderNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF050022D2586EC191DC3FB /* Services/ReminderNotifications.swift */; };
 		82394ACA5740DB6520E96983 /* UnreadAdviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B49FCF4C86BA5160E8855F62 /* UnreadAdviceView.swift */; };
@@ -90,7 +94,10 @@
 		D3A8101BB5E8BCF12178C96F /* PrayerSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81FD1AB5EDF2E69BBED7804D /* PrayerSchedule.swift */; };
 		E999C2C5B2CCEBB4B6D44226 /* Services/ReminderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF05F4DC5E18F6A6043F47BD /* Services/ReminderStore.swift */; };
 		EE10C4E4422452736FD35F55 /* LedgerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3121AEEF4064A69C6AEB26F /* LedgerStore.swift */; };
+		FF2311E4C88541D4A7659209 /* LedgerVoiceProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81E02B21BCC3478A8DFD5D2D /* LedgerVoiceProcessor.swift */; };
+		118A906C6C4E4E7AADB9F80B /* LedgerVoiceRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6028C69E2804174B349C124 /* LedgerVoiceRecorder.swift */; };
 		F984C4D797AA747A7F4A08F7 /* WidgetSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E08B7AF38E231BE56F7D22DB /* WidgetSettings.swift */; };
+		42D568A43C69448986346B48 /* LedgerRecordingActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 979DE8C5DB2D4CB59F587842 /* LedgerRecordingActivity.swift */; };
 		FA25A005521308B71283B76C /* Qori/App/MenuStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16A956CFD3E86F921EE8D58C /* Qori/App/MenuStore.swift */; };
 		FA75E9888D717ADD6970D8D3 /* Services/ReminderPrayerTimes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00B5AD476BE00AB9690DE189 /* Services/ReminderPrayerTimes.swift */; };
 		FC7AC4DE73EC870780AD46C4 /* HisobView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32C685503AF437D6A745C3A9 /* HisobView.swift */; };
@@ -159,6 +166,7 @@
 		379F9EFC231A457783AF32C5 /* VirdView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirdView.swift; sourceTree = "<group>"; };
 		5C206CB6AFE94D64AD2EAC32 /* PrayerOptionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerOptionsView.swift; sourceTree = "<group>"; };
 		664627787F96773A78B4A236 /* LedgerEntryEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerEntryEditor.swift; sourceTree = "<group>"; };
+		1FCDECB3345C48FA88594941 /* LedgerVoiceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerVoiceViews.swift; sourceTree = "<group>"; };
 		6C8E8C0DB26A6EA9BF8874B0 /* Quran.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Quran.swift; sourceTree = "<group>"; };
 		95DD71B601AC42DBA6907678 /* VirdPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirdPlan.swift; sourceTree = "<group>"; };
 		77238318CF0D41969297A884 /* PrayerPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerPreferences.swift; sourceTree = "<group>"; };
@@ -181,6 +189,7 @@
 		9F320A1C2EFB181AC765851F /* PrayerWidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerWidgetSnapshot.swift; sourceTree = "<group>"; };
 		A219A82BC376255AB432288A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A59BCA3EC92F8172DBC13AE3 /* NextPrayerWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextPrayerWidget.swift; sourceTree = "<group>"; };
+		8238BE67DD1944319E2DEA43 /* LedgerRecordingWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerRecordingWidget.swift; sourceTree = "<group>"; };
 		A971E6879283FD3E6576747C /* HisobUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HisobUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		ACA2EEDCA5B7EDD1C9D03994 /* Qori/App/AppSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Qori/App/AppSettingsView.swift; sourceTree = SOURCE_ROOT; };
 		AE33A368948FB1DB3AABAC25 /* PrayerWidgetContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerWidgetContent.swift; sourceTree = "<group>"; };
@@ -188,8 +197,11 @@
 		EA6012000000000000000003 /* Tests/QoriTajwidUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/QoriTajwidUITests.swift; sourceTree = "<group>"; };
 		9A3C1942F97A42218AA7E349 /* Tests/VirdUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/VirdUITests.swift; sourceTree = "<group>"; };
 		B3121AEEF4064A69C6AEB26F /* LedgerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerStore.swift; sourceTree = "<group>"; };
+		81E02B21BCC3478A8DFD5D2D /* LedgerVoiceProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerVoiceProcessor.swift; sourceTree = "<group>"; };
+		E6028C69E2804174B349C124 /* LedgerVoiceRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerVoiceRecorder.swift; sourceTree = "<group>"; };
 		B49FCF4C86BA5160E8855F62 /* UnreadAdviceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnreadAdviceView.swift; sourceTree = "<group>"; };
 		B9CD83DE4D5F0E9851E0D7BF /* Views/ReminderListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/ReminderListView.swift; sourceTree = "<group>"; };
+		2A11424CEE0140FD93A091AE /* Views/ReminderChecklistView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/ReminderChecklistView.swift; sourceTree = "<group>"; };
 		BB850F1A85E102C300BEDC2A /* AdviceCatalogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdviceCatalogView.swift; sourceTree = "<group>"; };
 		BBF29B5481D6B2BF3C4024FD /* prayer-regions.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "prayer-regions.json"; sourceTree = "<group>"; };
 		BCC3547C44DB33AA8D96E220 /* WidgetSettings.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WidgetSettings.entitlements; sourceTree = "<group>"; };
@@ -204,6 +216,7 @@
 		D8F69343986ED6A16BC2EF11 /* SavedAdviceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedAdviceView.swift; sourceTree = "<group>"; };
 		DAF050022D2586EC191DC3FB /* Services/ReminderNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/ReminderNotifications.swift; sourceTree = "<group>"; };
 		E08B7AF38E231BE56F7D22DB /* WidgetSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSettings.swift; sourceTree = "<group>"; };
+		979DE8C5DB2D4CB59F587842 /* LedgerRecordingActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Modules/LedgerRecordingActivity.swift; sourceTree = SOURCE_ROOT; };
 		E4F4D22E7E00232CEF9C6942 /* Views/ReminderDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/ReminderDetailView.swift; sourceTree = "<group>"; };
 		ED4EABFC52F03915DFB3928A /* uz-sodik.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "uz-sodik.txt"; sourceTree = "<group>"; };
 		F0EF426A1B894A3CA0E7AC33 /* PrayerAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerAlerts.swift; sourceTree = "<group>"; };
@@ -229,6 +242,7 @@
 			isa = PBXGroup;
 			children = (
 				A59BCA3EC92F8172DBC13AE3 /* NextPrayerWidget.swift */,
+				8238BE67DD1944319E2DEA43 /* LedgerRecordingWidget.swift */,
 				A219A82BC376255AB432288A /* Info.plist */,
 				BCC3547C44DB33AA8D96E220 /* WidgetSettings.entitlements */,
 			);
@@ -333,6 +347,7 @@
 				E4F4D22E7E00232CEF9C6942 /* Views/ReminderDetailView.swift */,
 				841EF377CC9E764E7545AC92 /* Views/ReminderEditor.swift */,
 				B9CD83DE4D5F0E9851E0D7BF /* Views/ReminderListView.swift */,
+				2A11424CEE0140FD93A091AE /* Views/ReminderChecklistView.swift */,
 				24B07F3DEA0381CA677302AB /* Views/ReminderSettingsView.swift */,
 			);
 			name = Eslatmalar;
@@ -429,6 +444,7 @@
 			children = (
 				32C685503AF437D6A745C3A9 /* HisobView.swift */,
 				664627787F96773A78B4A236 /* LedgerEntryEditor.swift */,
+				1FCDECB3345C48FA88594941 /* LedgerVoiceViews.swift */,
 				9A44B7EC882F72F04E98DB20 /* LedgerHistoryView.swift */,
 				3554849A06124E24BB2C9B7D /* LedgerFilterSheet.swift */,
 			);
@@ -503,6 +519,8 @@
 			isa = PBXGroup;
 			children = (
 				B3121AEEF4064A69C6AEB26F /* LedgerStore.swift */,
+				81E02B21BCC3478A8DFD5D2D /* LedgerVoiceProcessor.swift */,
+				E6028C69E2804174B349C124 /* LedgerVoiceRecorder.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -524,6 +542,7 @@
 				ACA2EEDCA5B7EDD1C9D03994 /* Qori/App/AppSettingsView.swift */,
 				16A956CFD3E86F921EE8D58C /* Qori/App/MenuStore.swift */,
 				403FA4AA2D0D95D5692AC948 /* Shared/Modules/AppModules.swift */,
+				979DE8C5DB2D4CB59F587842 /* LedgerRecordingActivity.swift */,
 				93D074AC97637DAEACF9335E /* Tests/HisobUITests.swift */,
 				4EDC8BFAFC6BD936B849F38C /* Products */,
 				58C330BB18F769E2D411A98A /* Qori */,
@@ -710,8 +729,11 @@
 				D1930D26F6074094A38FD002 /* PrayerScheduleCache.swift in Sources */,
 				354EA039B2CD734D70DD039A /* Ledger.swift in Sources */,
 				EE10C4E4422452736FD35F55 /* LedgerStore.swift in Sources */,
+				FF2311E4C88541D4A7659209 /* LedgerVoiceProcessor.swift in Sources */,
+				118A906C6C4E4E7AADB9F80B /* LedgerVoiceRecorder.swift in Sources */,
 				FC7AC4DE73EC870780AD46C4 /* HisobView.swift in Sources */,
 				18A56625046C0FCF90D77BA4 /* LedgerEntryEditor.swift in Sources */,
+				72E985FB611A4D9884D6125A /* LedgerVoiceViews.swift in Sources */,
 				4A20F2612D6127BC25D97EE4 /* LedgerHistoryView.swift in Sources */,
 				3ECD7C9584FB465E88379711 /* LedgerFilterSheet.swift in Sources */,
 				8AE2DC873CEA19B6EA83882F /* PrayerWidgetContent.swift in Sources */,
@@ -723,6 +745,7 @@
 				517D8C40292FC6B7972C48EB /* NasihatStore.swift in Sources */,
 				A09DB7C78AC109F17C309C29 /* QoriApp.swift in Sources */,
 				6532130054473F8C6FDDD6D5 /* WidgetSettings.swift in Sources */,
+				03A0DAFEF4EC42959F38DD8B /* LedgerRecordingActivity.swift in Sources */,
 				B032C98498C6432AA67B28FC /* PrayerOptionsView.swift in Sources */,
 				6A4A15389FF64CE684198F97 /* PrayerAlerts.swift in Sources */,
 				AE1811000000000000000005 /* PrayerAlertPlan.swift in Sources */,
@@ -760,6 +783,7 @@
 				D0D4157F342D752EB45446E3 /* Views/ReminderDetailView.swift in Sources */,
 				28F4089CCC9335B4D24BF416 /* Views/ReminderEditor.swift in Sources */,
 				43ADE73EDC520F6E1F9CAFDB /* Views/ReminderListView.swift in Sources */,
+				A12BE129B2CF4082BB3BD3CE /* Views/ReminderChecklistView.swift in Sources */,
 				176AAF2D777FB2F45DCF25BC /* Views/ReminderSettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -774,7 +798,9 @@
 				8F694E05FCC41B1605C84FD6 /* PrayerWidgetContent.swift in Sources */,
 				39DF2908A10E1A7190529749 /* PrayerWidgetSnapshot.swift in Sources */,
 				74C4940AB591A7B34B3E0A21 /* NextPrayerWidget.swift in Sources */,
+				CE6E2601BE7E4D9584AE0CB0 /* LedgerRecordingWidget.swift in Sources */,
 				F984C4D797AA747A7F4A08F7 /* WidgetSettings.swift in Sources */,
+				42D568A43C69448986346B48 /* LedgerRecordingActivity.swift in Sources */,
 				D3A8101BB5E8BCF12178C96F /* PrayerSchedule.swift in Sources */,
 				4FA401A01CE2A6EB4FFB1ED6 /* PrayerPreferences.swift in Sources */,
 			);
@@ -863,6 +889,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) HISOB_WIDGET";
 				CODE_SIGN_ENTITLEMENTS = QoriWidget/WidgetSettings.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -911,6 +938,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) HISOB_WIDGET";
 				CODE_SIGN_ENTITLEMENTS = QoriWidget/WidgetSettings.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;

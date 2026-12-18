@@ -144,9 +144,10 @@ struct WidgetGalleryView: View {
     }
     private func preview(entry: DashboardEntry) -> some View {
         DashboardWidgetContent(entry: entry, family: size.family, liveCountdown: false)
+            .allowsHitTesting(false)
             .padding(16)
             .frame(width: size == .small ? 170 : nil, height: size == .large ? 364 : 170)
-            .background(WidgetPalette(colorScheme: previewColorScheme).background, in: RoundedRectangle(cornerRadius: 24))
+            .background(WidgetPalette(colorScheme: previewColorScheme).background(for: entry), in: RoundedRectangle(cornerRadius: 24))
             .shadow(color: .black.opacity(0.06), radius: 8, y: 4)
             .environment(\.colorScheme, previewColorScheme)
     }

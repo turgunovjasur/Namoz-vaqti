@@ -10,6 +10,9 @@
 <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 <key>CFBundleDevelopmentRegion</key><string>uz</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>NSMicrophoneUsageDescription</key><string>Hisob uchun aytgan kirim va chiqimlaringizni ovozli qoralama sifatida yozish uchun mikrofon kerak.</string>
+<key>NSSupportsLiveActivities</key><true/>
+<key>UIBackgroundModes</key><array><string>audio</string></array>
 <key>NSAlarmKitUsageDescription</key><string>Siz tanlagan namoz vaqtida uyg‘otuvchi signal chalish uchun ruxsat kerak.</string>
 <key>WidgetSettingsGroup</key><string>$(AppIdentifierPrefix)uz.namozvaqti.Qori.widget-settings</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>qori-namoz</string></array></dict></array>

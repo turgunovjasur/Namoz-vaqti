@@ -7,6 +7,8 @@ final class MenuStore: ObservableObject {
     @Published var selected: AppModule
     @Published var showingSettings = false
     @Published var pendingLedgerEntry = false
+    @Published var pendingLedgerDraft: UUID?
+    @Published private(set) var ledgerNavigationID = UUID()
     @Published var pendingVird = false
     @Published var error: String?
     private let shared: SharedDashboardStore
@@ -35,7 +37,11 @@ final class MenuStore: ObservableObject {
         guard let module = preferences.route(url) else { return }
         selected = module
         showingSettings = false
-        if module == .hisob && url.path == "/add" { pendingLedgerEntry = true }
+        if module == .hisob {
+            pendingLedgerEntry = url.path == "/add"
+            pendingLedgerDraft = WidgetCatalog.voiceDraftID(url)
+            if pendingLedgerDraft != nil { ledgerNavigationID = UUID() }
+        }
         if module == .qori && url.path == "/vird" { pendingVird = true }
     }
 }

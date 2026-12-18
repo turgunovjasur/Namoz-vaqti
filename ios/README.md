@@ -2,45 +2,11 @@
 
 ## Eslatmalar
 
-Pastki **Eslatmalar** bo‘limi faqat bugungi eslatmalarni ko‘rsatadi.
-**Oldinda** — vaqti kelmaganlari, vaqt bo‘yicha o‘sish tartibida va yorqin fonda;
-**Tugagan** — vaqti o‘tganlari, eng yaqinda o‘tganidan boshlab va xira fonda.
-Holat joriy vaqtga qarab avtomatik o‘zgaradi. Belgilash, «Bajarildi», keyinga
-surish va bajarilganlar tarixi interfeysi yo‘q. Tafsilotlardan tahrirlash va
-o‘chirish mumkin. Vaqtlar Asia/Tashkent bo‘yicha.
+**Kalendar** ochilganda bugungi kun tanlanadi. Yashil nuqtalar eslatmali kunlarni ko‘rsatadi. Sanani bosing: uning ostida shu kunning bir martalik va takroriy eslatmalari vaqt tartibida chiqadi. Eslatma qatoridan tafsilotlarni ochish, vaqtini tahrirlash va o‘chirish mumkin. Vaqtlar Toshkent bo‘yicha ko‘rsatiladi.
 
-Eslatma kartalarida nomdan keyin Qachon qatoridagi qisqa jadval nomi va uning
-tagida tanlangan sanalar yoki hafta kunlari ko‘rinadi: masalan, **3 ta sana** /
-**3, 4, 12-noyabr** yoki **Haftada 3 kun** / **Du, Se, Ju kunlari**.
-Bu ko‘rinish bugungi ro‘yxat, sana bo‘yicha ro‘yxat va jadval kutilayotgan
-kartalarda bir xil; ikkinchi qator kichikroq va xira rangda.
+**Eslatma qo‘shish** tanlangan kun uchun forma ochadi. **Qachon** orqali sanalar, har kunlik yoki hafta kunlari bo‘yicha takrorlash belgilanadi. **Vaqt** oynasida aniq soat yoki namozdan oldingi yoki keyingi vaqt tanlanadi. **Saqlash** tanlovlarni telefonga yozadi.
 
-**Barchasi** havolasi sana bo‘yicha ko‘rish oynasini ochadi. Katta sarlavha va
-alohida filtr paneli yo‘q: doim ko‘rinadigan sana qatoridagi o‘qlar kunni
-almashtiradi, sananing o‘zi bosilsa kalendar ochiladi. «Tanlash» sanani qo‘llaydi,
-«Bekor qilish» oldingi sanani qoldiradi. Tanlangan kundagi barcha takroriy va
-bir martalik eslatmalar vaqt bo‘yicha tartiblanadi; oldingi va kelgusi sanalarni
-ko‘rish bildirishnomalar navbatining muddatiga bog‘liq emas.
-
-Yangi eslatmada maydonlar nom → izoh → **Qachon** → vaqt tartibida.
-Sana va takrorlash bitta Qachon qatorida: dastlab **Bugun · Bir marta**, hatto
-kechasi yarim tunga yaqin yangi eslatma ochilganda ham. Qator bosilganda Bugun,
-Boshqa sana, Har kuni va Hafta kunlari tanlovlari ochiladi.
-Bugun uchun tanlangan vaqt o‘tib bo‘lgan bo‘lsa, yangi bir martalik eslatmani
-saqlashda ertaga ko‘chirish yoki vaqtini tahrirlash mumkin.
-Bugun/Har kuni darhol qoralamaga qo‘llanadi; yangi takrorlash bugundan boshlanadi.
-Boshqa sana kalendarida bitta yoki bir nechta kun belgilanib, «Tanlash» bilan
-tasdiqlanadi. Qachon qatorining tepasida qisqa nom, tagida tanlangan kunlar
-ko‘rinadi: **3 ta sana** / **3, 4, 12-noyabr** yoki **Haftada 3 kun** /
-**Du, Se, Ju kunlari**. Turli oy va yillar ajratib yoziladi. Uzun izoh bir
-qatorda «…» bilan qisqaradi; qatorni ochganda to‘liq tanlov ko‘rinadi.
-Hafta kunlari ham «Tanlash» orqali tasdiqlanadi; bitta hafta kuni haftalik
-takrorlashni qamrab oladi. «Orqaga» tasdiqlanmagan tanlovni bekor qiladi.
-Oynani yopish saqlanmagan tanlovni bekor qiladi. Vaqt alohida, 24 soatlik
-00:00–23:59 shaklida; namozga bog‘lash ham shu yerda. Faqat «Saqlash» eslatmani
-telefonga yozadi. Avvalgi eslatmani ochish uning sanasi yoki haftalik kunini
-o‘zgartirmaydi. Eski bajarilganlik ma’lumotlari faylda saqlanadi, lekin sana
-ro‘yxatidagi eslatmalarni yashirmaydi. Eski surilgan vaqtlar hisobga olinadi.
+**Ro‘yxat yaratish** oynasida ro‘yxat nomi va mahsulotlar birga kiritiladi. **Ro‘yxatni tahrirlash** orqali nomlarni o‘zgartirish, mahsulot qo‘shish yoki olib tashlash mumkin. Ro‘yxat ichida mahsulot ustiga bosish uni olingan deb belgilaydi. Ro‘yxatning **Eslatma** tugmasi yoqilsa, unga ham **Qachon** va **Vaqt** belgilanadi. Jadvalni saqlagach, kalendardagi qator yoki bildirishnoma tegishli ro‘yxatni ochadi. Eslatma vaqti o‘tganda mahsulotlarning belgilari saqlanadi. Yuqoridagi qidiruv eslatma nomi, izoh, ro‘yxat yoki mahsulot nomi bo‘yicha ishlaydi.
 
 Bildirishnoma kelishi va ovoz kelishi — faqat Eslatma sozlamalaridagi umumiy
 sozlamalar. Har bir eslatmada alohida bildirishnoma tugmasi yo‘q. Oldingi
@@ -81,8 +47,7 @@ Arabcha matn — [Tanzil Project](https://tanzil.net/download/), Usmoniy va Imlo
 
 ## Vidjetlar
 
-**Sozlamalar → Vidjetlar** orqali umumiy galereya ochiladi. Namoz, Eslatmalar va Nasihat uchun kichik, katta va ro‘yxatli
-eng katta o‘lcham; Hisob uchun faqat kichik va katta — jami 11 ko‘rinish bor.
+**Sozlamalar → Vidjetlar** orqali umumiy galereya ochiladi. Namoz, Eslatmalar va Nasihat uchun kichik, o‘rta va katta o‘lchamlar bor. Hisob uchun kichik va o‘rta o‘lchamlar mavjud. Jami 11 ta ko‘rinish bor.
 Qori uchun vidjet yo‘q. Galereya odatda haqiqiy ma’lumotni ko‘rsatadi;
 **Namunaviy ko‘rinish** tugmasi namuna matnlarni alohida yoqadi.
 
@@ -99,7 +64,7 @@ Simulyatorsiz saqlash tekshiruvi: `bash ios/scripts/check-widget-appearance.sh`.
   va yaqin namoz qatori ajratiladi. iOS 18+ da tizim matnni har daqiqada yangilaydi.
   iOS 16–17 da besh daqiqalik timeline nuqtalari ishlatiladi; ularni qo‘llash
   vaqtini iOS belgilaydi. Har 10 soniyada extensionni uyg‘otadigan taymer yo‘q.
-- Hisob faqat **Hisob qo‘shish** amali; summalar App Group nusxasiga ham yozilmaydi.
+- Hisob vidjeti qo‘lda yozuv qo‘shishni ochadi. iOS 18+ da ovozli hisob yoqilsa, kichik va o‘rta vidjetda **Ovozli yozuv** tugmasi ham chiqadi.
   `qori-namoz://hisob/add` sovuq va ochiq ilovada yangi yozuv oynasiga olib boradi.
 - Eslatmalar: hozirgi vaqtdan oldingi eng so‘nggi eslatma. Kichikda izoh yo‘q,
   kattasida izoh bor; eng kattasida so‘nggi to‘rttasi. Belgilash tugmalari yo‘q.
@@ -167,8 +132,17 @@ oxirigacha bo‘lgan barcha pul harakatlari yig‘indisidir.
 
 UZS summalari tiyin aniqligida butun son sifatida saqlanadi (2 kasr raqamigacha).
 Ma’lumotlar Application Support/Hisob/ledger.json ichida atomik yoziladi. Faylni
-o‘qishda xato bo‘lsa, u bo‘sh kundalik bilan almashtirilmaydi. Telegram, AI yoki
-server bilan ulanish yo‘q. Namunaviy yozuvlar haqiqiy ilovaga qo‘shilmagan.
+o‘qishda xato bo‘lsa, u bo‘sh kundalik bilan almashtirilmaydi. Qo‘lda kiritilgan yozuvlar telefonda saqlanadi.
+
+iOS 18 dan boshlab Hisob sozlamalarida **Ovoz orqali hisob qo‘shish**ni yoqing va mikrofonga ruxsat bering.
+Kichik, o‘rta yoki katta Hisob vidjetida mikrofon belgisini bosib yozing va qizil stop tugmasi bilan tugating. O‘rta vidjet yozuv vaqtida tovush to‘lqinlarini ko‘rsatadi. Yashil ✓ ni bosib darhol keyingi yozuvni boshlash mumkin. Bir soniyalik saqlash xabaridan keyin mikrofon qaytadi va katta vidjet ro‘yxati yangilanadi.
+Katta vidjetdan oxirgi ikkita qoralamani alohida ochish mumkin. Action Button uchun **Hisobga ovozli yozuv** buyrug‘ini tanlang.
+Har bir audio o‘zining asl M4A fayli bilan bitta qoralama bo‘ladi. **Avtomatik tahlil** yozuv tugagach audioni server orqali Gemini’ga yuboradi.
+**Faqat yozib olish** rejimida audio telefonda qoladi. Hisob → **Qoralamalar** oynasidan yozuvlarni tinglash va keraklilarini tanlab AI tahliliga yuborish mumkin.
+Tahlil natijasi ro‘yxatda ko‘rinadi. Bir ovozda aytilgan xarajatlar izohda birga turadi.
+Qoralamani ochib summa, kategoriya yoki izohni tahrirlang va tasdiqlang, yoki ro‘yxatda bir nechta tayyor qoralamani tanlab birgalikda tasdiqlang.
+Tasdiqlanganda yozuv balansga kiradi. Qoralama tasdiqlanganda yoki o‘chirilganda
+uning audio fayli tozalanadi. [Ovoz tahlili xizmatini sozlash](../DEPLOYMENT_QA_SERVER.md#hisob-uchun-gemini-ovoz-tahlili).
 
 Asosiy model/store testi `ios/scripts/check.sh` tarkibida. Simulyatorda UI regressiyasi:
 

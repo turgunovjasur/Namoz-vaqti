@@ -22,6 +22,12 @@ struct WidgetPalette {
     var green: Color {
         colorScheme == .dark ? Color(red: 0.43, green: 0.82, blue: 0.64) : Color(red: 0.02, green: 0.38, blue: 0.27)
     }
+    func background(for entry: DashboardEntry) -> Color {
+        guard #available(iOS 18.0, *), entry.module == .hisob, entry.enabled.contains(.hisob),
+              entry.dashboard.voiceEnabled else { return background }
+        return colorScheme == .dark ? Color(red: 0.025, green: 0.10, blue: 0.075)
+                                    : Color(red: 0.94, green: 0.98, blue: 0.95)
+    }
 }
 
 struct DashboardEntry: TimelineEntry {
@@ -35,6 +41,13 @@ struct DashboardEntry: TimelineEntry {
     static func example(for module: AppModule, appearance: WidgetAppearance = .system) -> Self {
         let prayer = PrayerWidgetSnapshot.example
         var data = DashboardSnapshot()
+        data.voiceEnabled = module == .hisob
+        if module == .hisob {
+            data.recentVoiceDrafts = [
+                .init(id: UUID(), createdAt: prayer.date.addingTimeInterval(-3600)),
+                .init(id: UUID(), createdAt: prayer.date.addingTimeInterval(-8400))
+            ]
+        }
         data.advice = [
             .init(title: "Yaxshi so‘z", text: "Bugun bir kishiga samimiy yaxshi so‘z ayting. Kichik e’tibor ham insonning ko‘nglini ko‘taradi.", due: prayer.date.addingTimeInterval(-60)),
             .init(title: "Vaqtni qadrlash", text: "Muhim ish uchun bugun ozgina vaqt ajrating.", due: prayer.date.addingTimeInterval(-3600))
@@ -68,18 +81,23 @@ struct DashboardWidgetContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: small ? 8 : 10) {
-            header
-            if !allowed {
-                Spacer(minLength: 0)
-                Text("Bo‘lim o‘chirilgan").font(.subheadline).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
+            if #available(iOS 18.0, *), entry.module == .hisob, allowed, entry.dashboard.voiceEnabled {
+                HisobVoiceWidget(entry: entry, family: family, liveTimer: liveCountdown)
             } else {
-                switch entry.module {
-                case .namoz: prayer
-                case .hisob: addEntry
-                case .eslatmalar: reminders.privacySensitive()
-                case .nasihat: advice.privacySensitive()
-                case .qori: EmptyView()
+                header
+                if !allowed {
+                    Spacer(minLength: 0)
+                    Text("Bo‘lim o‘chirilgan").font(.subheadline).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                } else {
+                    switch entry.module {
+                    case .namoz: prayer
+                    case .hisob:
+                        addEntry
+                    case .eslatmalar: reminders.privacySensitive()
+                    case .nasihat: advice.privacySensitive()
+                    case .qori: EmptyView()
+                    }
                 }
             }
         }
@@ -251,5 +269,130 @@ struct DashboardWidgetContent: View {
         if PrayerClock.calendar.isDate(date, inSameDayAs: entry.date.addingTimeInterval(-86400)) { return "Kecha" }
         let f = DateFormatter(); f.timeZone = PrayerClock.calendar.timeZone; f.locale = Locale(identifier: "uz_Latn_UZ"); f.dateFormat = "d-MMMM"
         return f.string(from: date)
+    }
+}
+
+@available(iOS 18.0, *)
+private struct HisobVoiceWidget: View {
+    let entry: DashboardEntry
+    let family: WidgetFamily
+    let liveTimer: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var small: Bool { family == .systemSmall }
+    private var medium: Bool { family == .systemMedium }
+    private var large: Bool { family == .systemLarge }
+    private var mint: Color { Color(red: 0.59, green: 0.97, blue: 0.75) }
+    private var forest: Color { Color(red: 0.025, green: 0.13, blue: 0.085) }
+    private var accent: Color { colorScheme == .dark ? mint : forest }
+    private var state: LedgerWidgetVoiceState? { entry.dashboard.voiceState }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: small ? 3 : 7) {
+            HStack(spacing: 5) {
+                Image(systemName: "wallet.bifold")
+                Text("Hisob").fontWeight(.bold)
+                Spacer(minLength: 0)
+                Link(destination: WidgetCatalog.addEntryURL) {
+                    Image(systemName: "plus").frame(width: 32, height: 28)
+                }.accessibilityLabel("Yozuv qo‘shish")
+            }
+            .font(.system(size: small ? 15 : 18, weight: .semibold))
+
+            recordingControl.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if large { recentDrafts }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(WidgetPalette(colorScheme: colorScheme).ink)
+    }
+
+    @ViewBuilder private var recordingControl: some View {
+        VStack(spacing: 5) {
+            if case let .recording(id, started) = state {
+                HStack(spacing: 12) {
+                    if medium { recordingWave }
+                    Button(intent: StopLedgerRecording(id)) {
+                        Image(systemName: "stop.fill").foregroundStyle(.white)
+                            .frame(width: 50, height: 50).background(.red, in: Circle())
+                    }.accessibilityLabel("To‘xtatish").accessibilityIdentifier("widget.hisob.stop")
+                    if medium { recordingWave }
+                }
+                timer(started: started).monospacedDigit().frame(height: 18)
+            } else {
+                let saved = entry.dashboard.voiceConfirmationUntil.map { entry.date < $0 } ?? false
+                Button(intent: StartLedgerRecording()) {
+                    Image(systemName: saved ? "checkmark.circle" : "mic.fill")
+                        .font(.system(size: saved ? 48 : 25, weight: .semibold))
+                        .foregroundStyle(saved ? accent : forest)
+                        .frame(width: 50, height: 50)
+                        .background(saved ? Color.clear : mint, in: Circle())
+                }.accessibilityLabel(saved ? "Qoralama saqlandi. Yangi yozuv boshlash" : "Ovoz yozishni boshlash")
+                    .accessibilityIdentifier("widget.hisob.voice")
+                Group {
+                    if saved { Text("Qoralama saqlandi") }
+                    else if state == .startFailed { Text("Qayta urining") }
+                    else { Color.clear.accessibilityHidden(true) }
+                }.lineLimit(1).minimumScaleFactor(0.75).frame(height: 18)
+            }
+        }.font(.subheadline.weight(.semibold))
+    }
+
+    private var recordingWave: some View {
+        HStack(spacing: 1) {
+            ForEach(0..<2, id: \.self) { _ in
+                Image(systemName: "waveform")
+                    .font(.system(size: 28, weight: .medium))
+                    .symbolEffect(.variableColor.iterative.reversing, isActive: liveTimer && !reduceMotion)
+            }
+        }.foregroundStyle(accent).accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func timer(started: Date) -> some View {
+        if liveTimer {
+            Text(timerInterval: started...started.addingTimeInterval(LedgerWidgetVoiceState.recordingLimit),
+                 countsDown: false, showsHours: false)
+        } else {
+            let seconds = Int(min(max(0, entry.date.timeIntervalSince(started)), LedgerWidgetVoiceState.recordingLimit))
+            Text(verbatim: String(format: "%02d:%02d", seconds / 60, seconds % 60))
+        }
+    }
+
+    private var recentDrafts: some View {
+        let drafts = entry.dashboard.visibleVoiceDrafts(at: entry.date)
+        return VStack(alignment: .leading, spacing: 0) {
+            Divider()
+            Text("Qoralamalar").font(.subheadline.bold()).padding(.top, 8)
+            if drafts.isEmpty {
+                Text("Qoralamalar yo‘q").font(.subheadline).foregroundStyle(.secondary)
+                    .frame(minHeight: 40)
+            }
+            ForEach(drafts) { item in
+                if item.id != drafts.first?.id { Divider() }
+                Link(destination: WidgetCatalog.voiceDraftURL(item.id)) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "waveform")
+                        Text(timestamp(item.createdAt)).monospacedDigit()
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    }.font(.subheadline)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .contentShape(Rectangle())
+                }.privacySensitive().accessibilityIdentifier("widget.hisob.draft." + item.id.uuidString)
+            }
+        }
+    }
+
+    private func timestamp(_ date: Date) -> String {
+        let calendar = Calendar.current
+        let dateFormat = Date.FormatStyle(locale: Locale(identifier: "uz_Latn_UZ")).day().month(.abbreviated)
+        let day: String
+        if calendar.isDate(entry.date, inSameDayAs: date) { day = "Bugun" }
+        else if let yesterday = calendar.date(byAdding: .day, value: -1, to: entry.date),
+                calendar.isDate(yesterday, inSameDayAs: date) { day = "Kecha" }
+        else { day = date.formatted(dateFormat) }
+        let time = date.formatted(Date.VerbatimFormatStyle(format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+                                                            locale: Locale(identifier: "uz_Latn_UZ"), timeZone: calendar.timeZone, calendar: calendar))
+        return "\(day), \(time)"
     }
 }

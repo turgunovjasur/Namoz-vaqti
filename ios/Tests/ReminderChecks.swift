@@ -143,7 +143,10 @@ import Foundation
         legacyState.history = [.init(id: snoozed.id, reminderID: item.id, title: item.title,
                                      due: snoozed.due, completedAt: now)]
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try JSONEncoder().encode(legacyState).write(to: root.appendingPathComponent("reminders.json"))
+        let encoded = try JSONEncoder().encode(legacyState)
+        var legacyJSON = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        legacyJSON.removeValue(forKey: "lists")
+        try JSONSerialization.data(withJSONObject: legacyJSON).write(to: root.appendingPathComponent("reminders.json"))
         let store = ReminderStore(directory: root)
         precondition(store.state == legacyState)
         precondition(ReminderSchedule.plan(state: store.state, now: now).notifications[0].day == ReminderCalendar.adding(1, to: firstDay))
@@ -166,6 +169,21 @@ import Foundation
         precondition(ReminderStore(directory: root).state.items.contains { $0.selectedDates == multiple.selectedDates })
         precondition(store.delete(multiple.id))
         precondition(store.delete(item.id) && store.state.items.isEmpty && store.state.history.count == 1)
+        let listID = UUID()
+        precondition(store.saveList(id: listID, name: "Bozor", products: [ChecklistProduct(name: " Sut ")], reminder: nil))
+        precondition(store.state.items.isEmpty)
+        let milk = store.state.checklist(listID)!.products[0]
+        precondition(milk.name == "Sut")
+        precondition(store.saveList(id: listID, name: "Bozor", products: [milk], reminder: .newDraft(now: now)))
+        precondition(store.state.items.first?.id == listID)
+        precondition(ReminderSchedule.day(state: store.state, on: now).events.first?.reminder.title == "Bozor")
+        precondition(store.updateProducts(in: listID) { $0[0].isChecked.toggle() })
+        precondition(ReminderStore(directory: root).state.checklist(listID)?.progress == "1/1 olindi")
+        precondition(store.saveList(id: listID, name: "Xarid", products: [ChecklistProduct(id: milk.id, name: "Qatiq"), ChecklistProduct(name: " ")], reminder: nil))
+        precondition(store.state.items.isEmpty && store.state.checklist(listID)?.products.first?.isChecked == true)
+        precondition(store.state.checklist(listID)?.products.map(\.name) == ["Qatiq"])
+        precondition(store.deleteList(listID) && store.state.lists.isEmpty)
+        print("PASS: legacy state, optional list schedule, product persistence and removal")
         let oldState = store.state
         try FileManager.default.removeItem(at: root)
         try Data("not a directory".utf8).write(to: root)

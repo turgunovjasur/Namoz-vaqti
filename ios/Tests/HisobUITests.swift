@@ -1,7 +1,192 @@
 import XCTest
 import CoreImage
+import AVFAudio
 
 final class HisobUITests: XCTestCase {
+    @available(iOS 18.0, *)
+    func testVoiceOptInPersistsWithoutAccessCode() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans"]
+        app.launch()
+        func openSettings() {
+            let settings = app.buttons["Hisob sozlamalari"]
+            XCTAssertTrue(settings.waitForExistence(timeout: 8))
+            settings.tap()
+        }
+        openSettings()
+        let toggle = app.switches["hisob.voice.enabled"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        let switchPoint = toggle.coordinate(withNormalizedOffset: .init(dx: 0.94, dy: 0.5))
+        if toggle.value as? String == "1" { switchPoint.tap() }
+        let automatic = app.buttons["hisob.voice.mode.automatic"]
+        let manual = app.buttons["hisob.voice.mode.recordOnly"]
+        XCTAssertFalse(automatic.exists)
+        XCTAssertFalse(manual.exists)
+        XCTAssertFalse(app.buttons["Ovoz yozishni boshlash"].exists)
+        switchPoint.tap()
+        let prompt = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        let prompted = prompt.waitForExistence(timeout: 2)
+        if prompted { prompt.buttons.element(boundBy: 0).tap() }
+        defer {
+            if prompted { app.resetAuthorizationStatus(for: .microphone) }
+        }
+        XCTAssertEqual(toggle.value as? String, "1")
+        XCTAssertTrue(app.buttons["Ovoz yozishni boshlash"].exists)
+        automatic.tap()
+        XCTAssertTrue(automatic.isSelected)
+        XCTAssertFalse(manual.isSelected)
+        manual.tap()
+        XCTAssertTrue(manual.isSelected)
+        XCTAssertFalse(automatic.isSelected)
+        capture(app, "Hisob-ovoz-faqat-yozib-olish")
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
+        app.terminate()
+        app.launch()
+        openSettings()
+        XCTAssertTrue(manual.isSelected)
+        XCTAssertFalse(automatic.isSelected)
+        automatic.tap()
+        XCTAssertEqual(toggle.value as? String, "1")
+        switchPoint.tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(app.buttons["Ovoz yozishni boshlash"].exists)
+    }
+
+    private func voiceAudioFixture() throws -> String {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
+        defer { try? FileManager.default.removeItem(at: url) }
+        do {
+            let audio = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVSampleRateKey: 24000, AVNumberOfChannelsKey: 1])
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: 72000))
+            buffer.frameLength = buffer.frameCapacity
+            buffer.floatChannelData?[0].initialize(repeating: 0, count: Int(buffer.frameLength))
+            try audio.write(from: buffer)
+        }
+        return try Data(contentsOf: url).base64EncodedString()
+    }
+
+    @available(iOS 18.0, *)
+    func testReviewOriginalVoiceAndConfirmOnce() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans"]
+        app.launchEnvironment["HISOB_TEST_VOICE_AUDIO"] = try voiceAudioFixture()
+        app.launch()
+        let inbox = app.buttons["hisob.voice.inbox"]
+        XCTAssertTrue(inbox.waitForExistence(timeout: 8))
+        inbox.tap()
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.voice.row.'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 4))
+        XCTAssertTrue(row.label.contains("Somsa, Choy"))
+        XCTAssertTrue(row.label.contains("25 000"))
+        row.tap()
+        let play = app.buttons["hisob.voice.originalAudio"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        play.tap()
+        let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Pauza"), object: play)
+        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 2), .completed)
+        XCTAssertTrue(app.staticTexts["Somsaga 20 ming, choyga 5 ming."].exists)
+        capture(app, "Hisob-ovoz-asl-audio")
+        let amount = app.textFields["hisob.voice.amount"]
+        XCTAssertEqual(amount.value as? String, "25 000")
+        amount.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+        amount.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "24000")
+        XCTAssertEqual(amount.value as? String, "24 000")
+        app.buttons["Yopish"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 4))
+        XCTAssertTrue(row.label.contains("24 000"))
+        row.tap()
+        app.buttons["hisob.voice.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["Qoralamalar yo‘q"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["hisob.voice.success"].firstMatch.exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertEqual(app.staticTexts["hisob.balance"].label, "-24 000 so‘m")
+    }
+
+    @available(iOS 18.0, *)
+    func testConfirmSelectedVoiceDraftsLeavesOtherAudio() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans"]
+        app.launchEnvironment["HISOB_TEST_VOICE_AUDIO"] = try voiceAudioFixture()
+        app.launchEnvironment["HISOB_TEST_VOICE_BATCH"] = "1"
+        app.launch()
+        let inbox = app.buttons["hisob.voice.inbox"]
+        XCTAssertTrue(inbox.waitForExistence(timeout: 8))
+        inbox.tap()
+        XCTAssertFalse(app.buttons["Tanlash"].exists)
+        let draftRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.voice.row.'"))
+        let first = draftRows.matching(NSPredicate(format: "label CONTAINS '25 000'")).firstMatch
+        let second = draftRows.matching(NSPredicate(format: "label CONTAINS '15 000'")).firstMatch
+        first.press(forDuration: 0.8)
+        XCTAssertTrue(app.buttons["Bekor qilish"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["hisob.voice.originalAudio"].exists)
+        second.tap()
+        let confirm = app.buttons["hisob.voice.confirmSelected"]
+        XCTAssertTrue(confirm.exists)
+        XCTAssertEqual(confirm.label, "Tasdiqlash (2)")
+        XCTAssertTrue(app.staticTexts["2 ta chiqim · 40 000 so‘m"].exists)
+        capture(app, "Hisob-ovoz-guruhli-tasdiq")
+        confirm.tap()
+        let success = app.descendants(matching: .any)["hisob.voice.success"].firstMatch
+        XCTAssertTrue(success.waitForExistence(timeout: 4))
+        XCTAssertTrue(success.label.contains("2 ta yozuv hisobga qo‘shildi"))
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.voice.row.'"))
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(rows.firstMatch.label.contains("Audio saqlandi"))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertEqual(app.staticTexts["hisob.balance"].label, "-40 000 so‘m")
+        XCTAssertTrue(inbox.label.contains("1 ta"))
+    }
+
+    @available(iOS 18.0, *)
+    func testAnalyzeSelectedAudioThenConfirm() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans", "-hisob.voice.enabled", "YES", "-hisob.voice.mode", "recordOnly"]
+        app.launchEnvironment["HISOB_TEST_VOICE_AUDIO"] = try voiceAudioFixture()
+        app.launchEnvironment["HISOB_TEST_VOICE_RAW_BATCH"] = "1"
+        app.launch()
+        let inbox = app.buttons["hisob.voice.inbox"]
+        XCTAssertTrue(inbox.waitForExistence(timeout: 8))
+        inbox.tap()
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.voice.row.'"))
+        XCTAssertEqual(rows.count, 3)
+        XCTAssertTrue(rows.allElementsBoundByIndex.allSatisfy { $0.label.contains("Audio saqlandi") })
+        rows.element(boundBy: 0).press(forDuration: 0.8)
+        rows.element(boundBy: 1).tap()
+        let analyze = app.buttons["hisob.voice.analyzeSelected"]
+        XCTAssertEqual(analyze.label, "AI bilan tahlil qilish (2)")
+        analyze.tap()
+        let confirm = app.buttons["hisob.voice.confirmSelected"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 7))
+        XCTAssertTrue(rows.element(boundBy: 0).label.contains("20 000"))
+        XCTAssertTrue(rows.element(boundBy: 1).label.contains("20 000"))
+        XCTAssertTrue(rows.element(boundBy: 2).label.contains("Audio saqlandi"))
+        confirm.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["hisob.voice.success"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(rows.firstMatch.label.contains("Audio saqlandi"))
+
+        rows.firstMatch.tap()
+        let one = app.buttons["hisob.voice.analyze"]
+        XCTAssertTrue(one.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.textFields["hisob.voice.amount"].exists)
+        XCTAssertFalse(app.buttons["hisob.voice.confirm"].exists)
+        XCTAssertFalse(app.buttons["Sana"].exists)
+        XCTAssertTrue(app.buttons["hisob.voice.originalAudio"].exists)
+        one.tap()
+        let analyzed = app.textFields["hisob.voice.amount"]
+        let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "20 000"), object: analyzed)
+        XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 7), .completed)
+        app.buttons["hisob.voice.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["Qoralamalar yo‘q"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertEqual(app.staticTexts["hisob.balance"].label, "-60 000 so‘m")
+    }
+
     func testPlannedExpenseConfirmationFromHistory() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -1652,9 +1837,7 @@ final class WidgetUITests: XCTestCase {
         XCTAssertFalse(app.buttons["widgets.module.qori"].exists)
         for module in ["namoz", "hisob", "eslatmalar", "nasihat"] {
             app.buttons["widgets.module." + module].tap()
-            let sizes = module == "hisob" ? ["small", "medium"] : ["small", "medium", "large"]
-            if module == "hisob" { XCTAssertFalse(app.buttons["widgets.size.large"].exists) }
-            for size in sizes {
+            for size in ["small", "medium", "large"] {
                 app.buttons["widgets.size." + size].tap()
                 if module == "namoz" {
                     let preview = app.otherElements["widget.namoz." + size]

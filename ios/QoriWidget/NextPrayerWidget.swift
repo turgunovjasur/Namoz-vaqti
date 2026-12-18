@@ -36,6 +36,15 @@ struct Provider: TimelineProvider {
         let current = store.preferences()
         let appearance = store.widgetAppearance()
         let snapshot = current.contains(module) ? store.snapshot() : DashboardSnapshot()
+        var recordingEnd: Date?
+        if module == .hisob, snapshot.voiceEnabled, case let .recording(_, started) = snapshot.voiceState {
+            let end = started.addingTimeInterval(LedgerWidgetVoiceState.recordingLimit)
+            recordingEnd = end
+            if end > now { boundaries.insert(end) }
+        }
+        if module == .hisob, snapshot.voiceEnabled, let until = snapshot.voiceConfirmationUntil, until > now {
+            boundaries.insert(until)
+        }
         if !current.contains(.namoz) { rows = [] }
         if module == .namoz {
             for row in rows where row.time > now { boundaries.insert(row.time) }
@@ -49,7 +58,12 @@ struct Provider: TimelineProvider {
         if module == .eslatmalar { for item in snapshot.reminders where item.due > now { boundaries.insert(item.due) } }
         boundaries.insert(PrayerClock.calendar.startOfDay(for: PrayerClock.tomorrow(now)))
         let entries = boundaries.sorted().map { date in
-            DashboardEntry(date: date, module: module, enabled: current.enabled, dashboard: snapshot,
+            var display = snapshot
+            if let until = display.voiceConfirmationUntil, date >= until { display.voiceConfirmationUntil = nil }
+            if let recordingEnd, date >= recordingEnd, case let .recording(id, _) = display.voiceState {
+                display.voiceState = .saved(id, analyzing: false)
+            }
+            return DashboardEntry(date: date, module: module, enabled: current.enabled, dashboard: display,
                            prayer: PrayerWidgetSnapshot(date: date, region: settings?.regionName ?? "", rows: rows),
                            appearance: appearance)
         }
@@ -62,9 +76,10 @@ private struct DashboardWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var systemColorScheme
     private var colorScheme: ColorScheme { entry.appearance.colorScheme(system: systemColorScheme) }
-    private var background: Color { WidgetPalette(colorScheme: colorScheme).background }
+    private var background: Color { WidgetPalette(colorScheme: colorScheme).background(for: entry) }
     private var destination: URL {
-        entry.module == .hisob && entry.enabled.contains(.hisob) ? WidgetCatalog.addEntryURL : entry.module.url
+        guard entry.module == .hisob, entry.enabled.contains(.hisob) else { return entry.module.url }
+        return WidgetCatalog.addEntryURL
     }
     var body: some View {
         Group {
@@ -92,7 +107,7 @@ struct ModuleWidget: Widget {
     private var description: String {
         switch module {
         case .namoz: return "Keyingi namoz, qolgan vaqt va bugungi jadval."
-        case .hisob: return "Kirim yoki chiqim yozish uchun Hisobni ochadi."
+        case .hisob: return "Hisobga yozuv qo‘shish yoki ovozli qoralama yozish."
         case .eslatmalar: return "Vaqti o‘tgan so‘nggi eslatmalarni o‘qing."
         case .nasihat: return "O‘qilmagan nasihatlar soni va so‘nggi parchalar."
         case .qori: return ""
@@ -109,5 +124,8 @@ struct YordamchiWidgets: WidgetBundle {
         ModuleWidget(module: .hisob)
         ModuleWidget(module: .eslatmalar)
         ModuleWidget(module: .nasihat)
+        #if !DASHBOARD_CHECKS
+        if #available(iOSApplicationExtension 18.0, *) { LedgerRecordingWidget() }
+        #endif
     }
 }

@@ -10,7 +10,7 @@ struct ReminderEditor: View {
     @EnvironmentObject private var prayers: ReminderPrayerTimes
     @EnvironmentObject private var notifications: ReminderNotifications
     @Environment(\.dismiss) private var dismiss
-    private enum Field { case title, note }
+    private enum Field: Hashable { case title, note, product(UUID) }
     @FocusState private var focusedField: Field?
     @State private var draft: PersonalReminder
     @State private var picker: ReminderPickerRoute?
@@ -19,24 +19,42 @@ struct ReminderEditor: View {
     @State private var confirmingElapsedTime = false
     var onSaved: () -> Void
     private let isNew: Bool
-    init(item: PersonalReminder?, onSaved: @escaping () -> Void = {}) {
-        let initial = item ?? PersonalReminder.newDraft()
-        _draft = State(initialValue: initial); isNew = item == nil; self.onSaved = onSaved
+    private let listID: UUID?
+    @State private var products: [ChecklistProduct]
+    @State private var scheduleEnabled: Bool
+    private var isList: Bool { listID != nil }
+
+    init(item: PersonalReminder?, day: Date? = nil, checklist: ReminderChecklist? = nil,
+         creatingList: Bool = false, onSaved: @escaping () -> Void = {}) {
+        var initial = item ?? PersonalReminder.newDraft()
+        if item == nil, let day { initial.startDate = ReminderCalendar.start(day) }
+        if let checklist { initial.title = checklist.name; initial.id = checklist.id }
+        let existingProducts = checklist?.products ?? []
+        _products = State(initialValue: checklist != nil && existingProducts.isEmpty ? [ChecklistProduct(name: "")] : existingProducts)
+        listID = checklist?.id
+        isNew = checklist == nil ? item == nil : creatingList
+        _scheduleEnabled = State(initialValue: checklist == nil || item != nil)
+        _draft = State(initialValue: initial)
+        self.onSaved = onSaved
     }
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Eslatma nomi", text: $draft.title, prompt: Text("Eslatma nomi").foregroundColor(Palette.mutedInk)).font(.headline)
+                    TextField(isList ? "Ro‘yxat nomi" : "Eslatma nomi", text: $draft.title, prompt: Text(isList ? "Ro‘yxat nomi" : "Eslatma nomi").foregroundColor(Palette.mutedInk)).font(.headline)
                         .focused($focusedField, equals: .title)
-                        .submitLabel(.next).onSubmit { focusedField = .note }
+                        .submitLabel(.next).onSubmit {
+                            if isList { focusNextProduct(after: nil) } else { focusedField = .note }
+                        }
                         .accessibilityIdentifier("reminders.title")
                         .appInputRow()
-                    TextField("Izoh (ixtiyoriy)", text: $draft.note, prompt: Text("Izoh (ixtiyoriy)").foregroundColor(Palette.mutedInk), axis: .vertical)
-                        .focused($focusedField, equals: .note)
-                        .lineLimit(1...5)
-                        .accessibilityIdentifier("reminders.note")
-                        .appInputRow()
+                    if !isList {
+                        TextField("Izoh (ixtiyoriy)", text: $draft.note, prompt: Text("Izoh (ixtiyoriy)").foregroundColor(Palette.mutedInk), axis: .vertical)
+                            .focused($focusedField, equals: .note)
+                            .lineLimit(1...5)
+                            .accessibilityIdentifier("reminders.note")
+                            .appInputRow()
+                    }
                     if draft.title.trimmingCharacters(in: .whitespacesAndNewlines).count > PersonalReminder.titleLimit {
                         Text("Nom ko‘pi bilan \(PersonalReminder.titleLimit) belgidan iborat bo‘lsin.").font(.footnote)
                     }
@@ -44,41 +62,51 @@ struct ReminderEditor: View {
                         Text("Izoh ko‘pi bilan \(PersonalReminder.noteLimit) belgidan iborat bo‘lsin.").font(.footnote)
                     }
                 }.listRowBackground(Palette.card)
-                Section {
-                    Button { openPicker(.when) } label: {
-                        field("Qachon", value: draft.whenTitle(), icon: "calendar", detail: draft.whenSubtitle())
-                    }.accessibilityIdentifier("reminders.when")
-                    Button { openPicker(.time) } label: {
-                        field("Vaqt", value: draft.timingLabel, icon: "clock")
-                    }.accessibilityIdentifier("reminders.time")
-                } header: {
-                    Text("Jadval")
-                } footer: {
-                    Text("Toshkent vaqti bilan.")
+                if isList {
+                    productFields
+                    Section {
+                        Toggle(isOn: $scheduleEnabled) { Label("Eslatma", systemImage: "bell") }
+                            .onChange(of: scheduleEnabled) { _ in focusedField = nil }
+                            .accessibilityIdentifier("reminders.list.alarm")
+                    }.listRowBackground(Palette.card)
                 }
-                .listRowBackground(Palette.card)
+                if scheduleEnabled {
+                    Section {
+                        Button { openPicker(.when) } label: {
+                            field("Qachon", value: draft.whenTitle(), icon: "calendar", detail: draft.whenSubtitle())
+                        }.accessibilityIdentifier("reminders.when")
+                        Button { openPicker(.time) } label: {
+                            field("Vaqt", value: draft.timingLabel, icon: "clock")
+                        }.accessibilityIdentifier("reminders.time")
+                    } header: {
+                        Text("Jadval")
+                    } footer: {
+                        Text("Toshkent vaqti bilan.")
+                    }
+                    .listRowBackground(Palette.card)
+                }
                 if let error = store.error {
                     Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.red)
                         .font(.footnote).listRowBackground(Palette.card)
                 }
                 if !isNew {
                     Section {
-                        Button("Eslatmani o‘chirish", role: .destructive) { focusedField = nil; deleting = true }
+                        Button(isList ? "Ro‘yxatni o‘chirish" : "Eslatmani o‘chirish", role: .destructive) { focusedField = nil; deleting = true }
                             .accessibilityIdentifier("reminders.editor.delete")
                     }.listRowBackground(Palette.card)
                 }
             }.disabled(saving).scrollDismissesKeyboard(.interactively)
                 .groupedPageSpacing().scrollContentBackground(.hidden).background(Palette.paper)
                 .keyboardDismissBar(visible: focusedField != nil, identifier: "reminders.dismissKeyboard") { focusedField = nil }
-                .formHeader(isNew ? "Yangi eslatma" : "Tahrirlash")
+                .formHeader(isNew ? (isList ? "Yangi ro‘yxat" : "Yangi eslatma") : "Tahrirlash")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         SheetCloseButton { dismiss() }.disabled(saving).accessibilityIdentifier("reminders.editor.close")
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        FormToolbarButton("Saqlash") {
+                        FormToolbarButton(isList && isNew ? "Yaratish" : "Saqlash") {
                             focusedField = nil
-                            if isNew && draft.hasElapsedOnce(at: Date(), prayerTime: prayers.time) {
+                            if scheduleEnabled && isNew && draft.hasElapsedOnce(at: Date(), prayerTime: prayers.time) {
                                 confirmingElapsedTime = true
                             } else { save() }
                         }.bold().disabled(saving || !valid)
@@ -98,13 +126,58 @@ struct ReminderEditor: View {
                     }
                     Button("Vaqtni o‘zgartirish", role: .cancel) { openPicker(.time) }
                 } message: { Text("Eslatma ertaga shu vaqtga saqlansinmi?") }
-                .confirmationDialog("Eslatma o‘chirilsinmi?", isPresented: $deleting, titleVisibility: .visible) {
-                    Button("O‘chirish", role: .destructive) { if store.delete(draft.id) { onSaved(); dismiss() } }
+                .confirmationDialog(isList ? "Ro‘yxat o‘chirilsinmi?" : "Eslatma o‘chirilsinmi?", isPresented: $deleting, titleVisibility: .visible) {
+                    Button("O‘chirish", role: .destructive) { if (isList ? store.deleteList(draft.id) : store.delete(draft.id)) { onSaved(); dismiss() } }
                     Button("Bekor qilish", role: .cancel) {}
-                } message: { Text("Eslatma va uning kelgusi takrorlanishlari o‘chadi.") }
+                } message: { Text(isList ? "Ro‘yxat, bandlari va unga bog‘langan eslatma o‘chadi." : "Eslatma va uning kelgusi takrorlanishlari o‘chadi.") }
         }.tint(Palette.green)
             .onAppear { if isNew { focusedField = .title } }
     }
+    private var productFields: some View {
+        Section {
+            ForEach($products) { $product in
+                let id = product.id
+                HStack {
+                    TextField("Mahsulot nomi", text: $product.name)
+                        .focused($focusedField, equals: .product(id))
+                        .submitLabel(.next)
+                        .onSubmit { focusNextProduct(after: id) }
+                    Button {
+                        products.removeAll { $0.id == id }
+                    } label: {
+                        Image(systemName: "minus.circle").appIconTarget()
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Mahsulotni olib tashlash")
+                }
+            }
+            Button { appendProduct() } label: {
+                Label("Mahsulot qo‘shish", systemImage: "plus")
+            }
+        } header: { Text("Mahsulotlar") }
+        .listRowBackground(Palette.card)
+    }
+
+    private func focusNextProduct(after id: UUID?) {
+        if let id, let index = products.firstIndex(where: { $0.id == id }), index + 1 < products.count {
+            focusedField = .product(products[index + 1].id)
+        } else if id == nil, let first = products.first {
+            focusedField = .product(first.id)
+        } else {
+            appendProduct()
+        }
+    }
+
+    private func appendProduct() {
+        if let empty = products.first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+            focusedField = .product(empty.id)
+            return
+        }
+        let product = ChecklistProduct(name: "")
+        products.append(product)
+        focusedField = .product(product.id)
+    }
+
     private func openPicker(_ route: ReminderPickerRoute) {
         focusedField = nil
         picker = route
@@ -133,10 +206,16 @@ struct ReminderEditor: View {
         .contentShape(Rectangle())
     }
     private func save() {
-        guard store.save(draft) else { return }
+        let saved: Bool
+        if let listID {
+            saved = store.saveList(id: listID, name: draft.title, products: products, reminder: scheduleEnabled ? draft : nil)
+        } else {
+            saved = store.save(draft)
+        }
+        guard saved else { return }
         saving = true
         Task {
-            if store.state.notificationsEnabled { await notifications.requestPermission() }
+            if scheduleEnabled && store.state.notificationsEnabled { await notifications.requestPermission() }
             onSaved(); dismiss()
         }
     }

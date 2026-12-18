@@ -1,6 +1,118 @@
 import Foundation
 
 @main struct HisobChecks {
+    @MainActor static func checkVoiceDrafts(directory: URL) throws {
+        let store = LedgerStore(directory: directory)
+        let first = UUID(), second = UUID()
+        let audio = Data([1, 2, 3])
+        try FileManager.default.createDirectory(at: store.voiceFile(first).deletingLastPathComponent(), withIntermediateDirectories: true)
+        for id in [first, second] {
+            try audio.write(to: store.voiceFile(id))
+            try store.registerRecording(id)
+        }
+        let parsed = LedgerVoiceAnalysis(transcript: "Somsaga 20 ming, taksiga 15 ming berdim.", items: [
+            .init(label: "Somsa", amount: "20000", kind: .expense, categoryID: "expense.food"),
+            .init(label: "Taksi", amount: "15000", kind: .expense, categoryID: "expense.transport")
+        ])
+        try store.updateVoiceDraft(first) { $0.receive(parsed) }
+        let reopened = LedgerStore(directory: directory)
+        let draft = reopened.voiceDrafts.first { $0.id == first }!
+        precondition(reopened.voiceDrafts.count == 2 && reopened.totals().expense == 0)
+        let bytes = try Data(contentsOf: reopened.voiceFile(first))
+        precondition(bytes == audio && draft.analysis == parsed)
+        precondition(draft.fields.amount == "35 000" && draft.fields.categoryID.isEmpty)
+        precondition(draft.fields.note == "Somsa — 20 000 so‘m\nTaksi — 15 000 so‘m")
+        do { try reopened.finishVoiceDraft(first, confirm: true); preconditionFailure("Missing category must keep the original") }
+        catch LedgerError.invalidCategory {}
+        let longNote = draft.fields.note + String(repeating: " (tuzatish)", count: 32)
+        try reopened.updateVoiceDraft(first) {
+            var fields = $0.fields
+            fields.amount = "34000"
+            fields.note = longNote
+            fields.categoryID = "expense.other"
+            $0.edits = fields
+        }
+        try reopened.finishVoiceDraft(first, confirm: true)
+        do { try reopened.finishVoiceDraft(first, confirm: true); preconditionFailure("Duplicate confirmation") }
+        catch LedgerError.missingEntry {}
+        let confirmed = LedgerStore(directory: directory)
+        precondition(confirmed.state.entries.count == 1 && confirmed.totals().expense == 3_400_000)
+        precondition(confirmed.state.entries[0].note == longNote && confirmed.voiceDrafts.map(\.id) == [second])
+        precondition(!FileManager.default.fileExists(atPath: confirmed.voiceFile(first).path))
+        var ambiguous = parsed
+        ambiguous.items[1].amount = nil
+        precondition(ambiguous.proposal(day: draft.day).amount.isEmpty && ambiguous.proposal(day: draft.day).note.contains("Taksi"))
+        ambiguous.items[1].amount = "15000"
+        ambiguous.items[1].kind = .income
+        precondition(ambiguous.proposal(day: draft.day).amount.isEmpty)
+        try confirmed.updateVoiceDraft(second) {
+            var fields = $0.fields
+            fields.amount = "123"
+            $0.edits = fields
+            $0.receive(parsed)
+        }
+        precondition(confirmed.voiceDrafts[0].fields.amount == "123" && confirmed.voiceDrafts[0].fields.note == draft.fields.note)
+        try confirmed.finishVoiceDraft(second, confirm: false)
+        precondition(confirmed.voiceDrafts.isEmpty && confirmed.state.entries.count == 1)
+    }
+
+    @MainActor static func checkVoiceBatch(directory: URL) throws {
+        let legacy = Data(#"{"id":"00000000-0000-0000-0000-000000000001","createdAt":0,"day":"2026-12-01"}"#.utf8)
+        let oldDraft = try JSONDecoder().decode(LedgerVoiceDraft.self, from: legacy)
+        precondition(oldDraft.captureMode == nil && oldDraft.effectiveCaptureMode == .automatic)
+
+        let initial = LedgerStore(directory: directory)
+        let first = UUID(), second = UUID(), unselected = UUID()
+        let audio = Data([4, 5, 6])
+        let files = FileManager.default
+        let ledgerFile = directory.appendingPathComponent("ledger.json")
+        try files.createDirectory(at: initial.voiceFile(first).deletingLastPathComponent(), withIntermediateDirectories: true)
+        for id in [first, second, unselected] {
+            try audio.write(to: initial.voiceFile(id))
+            if id == second { try initial.registerRecording(id, mode: .recordOnly) }
+            else { try initial.registerRecording(id) }
+        }
+        let ledger = LedgerStore(directory: directory)
+        precondition(ledger.voiceDrafts.map(\.captureMode) == [.automatic, .recordOnly, .automatic])
+        let ids: Set<UUID> = [second, first]
+        for id in ids {
+            try ledger.updateVoiceDraft(id) { draft in
+                draft.edits = LedgerVoiceFields(amount: id == first ? "50" : "0", categoryID: "expense.food", day: draft.day)
+            }
+        }
+        precondition(ledger.canConfirmVoiceDraft(ledger.voiceDrafts.first { $0.id == first }!))
+        precondition(!ledger.canConfirmVoiceDraft(ledger.voiceDrafts.first { $0.id == second }!))
+        let before = try Data(contentsOf: ledgerFile)
+        do { try ledger.confirmVoiceDrafts(ids); preconditionFailure("An invalid amount must reject the entire selection") }
+        catch LedgerError.invalidAmount {}
+        do { try ledger.confirmVoiceDrafts([UUID(), first]); preconditionFailure("A missing selection must reject valid peers") }
+        catch LedgerError.missingEntry {}
+        let after = try Data(contentsOf: ledgerFile)
+        precondition(after == before && ledger.state.entries.isEmpty && ledger.voiceDrafts.count == 3)
+        for id in ids {
+            let bytes = try Data(contentsOf: ledger.voiceFile(id))
+            precondition(bytes == audio)
+        }
+
+        try ledger.updateVoiceDraft(second) { $0.edits?.amount = "25" }
+        let ready = ledger.state
+        let durable = try Data(contentsOf: ledgerFile)
+        try files.removeItem(at: ledgerFile)
+        try files.createDirectory(at: ledgerFile, withIntermediateDirectories: false)
+        do { try ledger.confirmVoiceDrafts(ids); preconditionFailure("Failed write cannot consume the recordings") }
+        catch { precondition(ledger.state == ready && ids.allSatisfy { files.fileExists(atPath: ledger.voiceFile($0).path) }) }
+        try files.removeItem(at: ledgerFile)
+        try durable.write(to: ledgerFile)
+
+        try ledger.confirmVoiceDrafts(ids)
+        do { try ledger.confirmVoiceDrafts(ids); preconditionFailure("Batch retry must not duplicate entries") }
+        catch LedgerError.missingEntry {}
+        let restored = LedgerStore(directory: directory)
+        precondition(restored.state.entries.map(\.id) == [first, second] && restored.totals().expense == 7_500)
+        precondition(restored.voiceDrafts.map(\.id) == [unselected] && files.fileExists(atPath: restored.voiceFile(unselected).path))
+        precondition(ids.allSatisfy { !files.fileExists(atPath: restored.voiceFile($0).path) })
+    }
+
     @MainActor static func checkPlannedExpenses(directory: URL) {
         let today = LedgerDate.date("2026-12-03")!
         let later = LedgerDate.date("2026-12-23")!
@@ -229,6 +341,8 @@ import Foundation
         let store = LedgerStore(directory: root, clock: { clock })
         checkSharedPayday(directory: root.appendingPathComponent("shared-payday"))
         checkPayCycles(directory: root.appendingPathComponent("pay-cycles"))
+        try checkVoiceDrafts(directory: root.appendingPathComponent("voice"))
+        try checkVoiceBatch(directory: root.appendingPathComponent("voice-batch"))
         checkPlannedExpenses(directory: root.appendingPathComponent("planned"))
         checkSplitSalaryHistory(directory: root.appendingPathComponent("split-salary"))
         checkSalaryPeriodBoundary(directory: root.appendingPathComponent("salary-boundary"))

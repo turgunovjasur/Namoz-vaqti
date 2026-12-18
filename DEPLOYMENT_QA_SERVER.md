@@ -25,3 +25,21 @@ handle_path /yordamchi/books/* {
 Konteyner sozlamalarini o‘zgartirish uchun serverdagi `/opt/namoz-vaqti/yordamchi` papkasida `docker compose -f compose.yaml up -d` ishlatiladi. Yangi kitob chiqarishda xizmatni qayta ishga tushirish shart emas.
 
 Telegram bot to‘xtatilgan, avtomatik restart o‘chirilgan. Eski bot kodi `/opt/namoz-vaqti/backups/retired-bot-n80pluwy/` ichida. Avvalgi PostgreSQL bazasi va uning volume’i saqlangan. Yordamchi kitoblarni statik fayllardan tarqatadi.
+
+## Hisob uchun Gemini ovoz tahlili
+
+`deploy/ledger-voice/server.py` bitta M4A yozuvini qabul qiladi va transkript hamda aytilgan bandlarni qaytaradi. Audio server diskiga yozilmaydi. iPhone har bir yozuvdan bitta qoralama tuzadi va tasdiqlashni telefonda bajaradi.
+
+Ovoz xizmati uchun serverdagi `.env` fayliga `GEMINI_API_KEY`ni kiriting. Standart model `gemini-3.5-flash-lite`. Gemini kaliti konteyner muhitida saqlanadi.
+
+Bitta IP manzilidan 60 soniyada 6 ta, butun xizmat bo‘yicha oxirgi 24 soatda 200 ta tahlilga ruxsat beriladi. Bir vaqtda 4 tagacha so‘rov ishlanadi. Limit tugasa, server HTTP 429 va `Retry-After` qaytaradi. Hisoblagichlar bitta konteyner xotirasida saqlanadi va xizmat qayta ishga tushganda yangilanadi. 18088-port ichki tarmoqda Caddy orqali xizmat qiladi. Caddy foydalanuvchining IP manzilini backend’ga uzatadi.
+
+Compose fayli yoniga `ledger-voice/` katalogini joylashtiring. Xizmatni `docker compose -f compose.yaml --profile voice up -d --build ledger-voice` bilan ishga tushiring. Tashqi Caddy xizmatining mavjud `qa-assistant.uz` blokiga quyidagi yo‘l qo‘shiladi.
+
+```caddyfile
+handle_path /yordamchi/voice/* {
+    reverse_proxy 172.18.0.1:18088
+}
+```
+
+iOS 18 yoki yangiroq versiyada **Hisob → Hisob sozlamalari → Ovoz orqali hisob qo‘shish**ni yoqing va mikrofonga ruxsat bering. Bosh ekrandagi kichik yoki o‘rta Hisob vidjetida **Ovozli yozuv**ni bosib yozing va yana bosib tugating. Action Button ham kerak bo‘lsa, **Sozlamalar → Action Button → Shortcut → Hisobga ovozli yozuv**ni tanlang. Qulf ekranida yozish uchun Yordamchi’ning Live Activities ruxsati yoqilgan bo‘lishi kerak. Tugmani bosib ushlab yozing, yana bosib ushlab yoki yozuv indikatoridagi tugma orqali tugating. Qulfdagi yozishni telefon qayta yoqilgandan keyingi birinchi qulf ochilishidan so‘ng sinang.

@@ -224,3 +224,9 @@ __marimo__/
 # Admin frontend dependencies and compiler cache
 node_modules/
 *.tsbuildinfo
+
+# Private deployment keys
+/deploy/secrets/*.p8
+
+# macOS Finder metadata
+.DS_Store

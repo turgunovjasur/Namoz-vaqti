@@ -2,7 +2,6 @@ import SwiftUI
 import UIKit
 
 struct LedgerEntryEditor: View {
-    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var store: LedgerStore
     @Environment(\.dismiss) private var dismiss
     let entry: LedgerEntry?
@@ -19,12 +18,10 @@ struct LedgerEntryEditor: View {
     @State private var dateSectionExpanded = false
     @State private var chosenPayMonth: LedgerMonth?
     @State private var error: String?
-    @State private var addingCategory = false
     @State private var choosingCategory = false
     @State private var confirmDelete = false
     @State private var initialized = false
-    private enum Field { case amount, note }
-    @FocusState private var focusedField: Field?
+    @FocusState private var focusedField: LedgerEditorField?
 
     init(entry: LedgerEntry?, repaymentFor: LedgerEntry? = nil) {
         self.repaymentFor = repaymentFor
@@ -82,44 +79,21 @@ struct LedgerEntryEditor: View {
                         LedgerSegments(title: "Yozuv turi", choices: [.expense, .income], selection: $kind) { $0.title }
                             .frame(minHeight: 36)
                     }
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(fixedRepayment ? "Qaytarilgan summa" : "Summa").font(.subheadline).foregroundStyle(HisobStyle.secondaryInk)
-                            Spacer()
-                            if let availablePrincipal {
-                                Button("To‘liq summa") { amount = LedgerMoney.text(Decimal(availablePrincipal)) }
-                                    .font(.subheadline.weight(.semibold)).frame(minHeight: AppControl.minimumHeight)
-                                    .accessibilityLabel("Qolgan summani to‘liq kiritish")
-                                    .accessibilityIdentifier("hisob.fullRepayment")
-                            }
+                    LedgerAmountCard(text: $amount, focus: $focusedField,
+                                     title: fixedRepayment ? "Qaytarilgan summa" : "Summa", identifier: "hisob.amount") {
+                        if let availablePrincipal {
+                            Button("To‘liq summa") { amount = LedgerMoney.text(Decimal(availablePrincipal)) }
+                                .font(.subheadline.weight(.semibold)).frame(minHeight: AppControl.minimumHeight)
+                                .accessibilityLabel("Qolgan summani to‘liq kiritish")
+                                .accessibilityIdentifier("hisob.fullRepayment")
                         }
-                        HStack(spacing: 8) {
-                            LedgerAmountField(text: $amount, large: true, label: "Summa, so‘m", identifier: "hisob.amount")
-                                .focused($focusedField, equals: .amount)
-                                .frame(minHeight: AppControl.minimumHeight)
-                            Text("so‘m").font(.headline).foregroundStyle(HisobStyle.secondaryInk)
-                        }
-                    }.padding(16).background(HisobStyle.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+                    }
                     VStack(spacing: 8) {
                         if !fixedRepayment {
-                            Button {
+                            LedgerCategoryButton(kind: kind, categoryID: categoryID) {
                                 dismissKeyboard()
                                 choosingCategory = true
-                            } label: {
-                                HStack {
-                                    LedgerFieldIcon(symbol: store.category(categoryID)?.symbol ?? "tag",
-                                                    color: HisobStyle.categoryAccent(store.category(categoryID), in: store.state.categories,
-                                                                                     scheme: colorScheme, fallback: kind == .expense ? HisobStyle.expense : HisobStyle.green))
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("Kategoriya").font(.caption).foregroundStyle(HisobStyle.secondaryInk)
-                                        Text(store.category(categoryID)?.displayName ?? "Tanlang").fontWeight(.medium)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(HisobStyle.secondaryInk)
-                                }.frame(minHeight: AppControl.minimumHeight).contentShape(Rectangle())
-                            }.buttonStyle(.plain)
-                                .accessibilityLabel("Kategoriya, " + (store.category(categoryID)?.displayName ?? "Tanlang"))
-                                .accessibilityIdentifier("hisob.categoryPicker").ledgerFieldCard()
+                            }
                         }
                         if !convertibleLoans.isEmpty {
                             Picker("Qaysi qarz uchun?", selection: $linkedLoanID) {
@@ -137,21 +111,7 @@ struct LedgerEntryEditor: View {
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
                         }
                         if !fixedRepayment {
-                            HStack(spacing: 10) {
-                                LedgerFieldIcon(symbol: "pencil", color: HisobStyle.ink)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Izoh").font(.caption).foregroundStyle(HisobStyle.secondaryInk).accessibilityHidden(true)
-                                    TextField("Izoh", text: $note, prompt: Text("Izoh yozing (ixtiyoriy)").foregroundColor(HisobStyle.secondaryInk), axis: .vertical)
-                                        .foregroundStyle(HisobStyle.ink)
-                                        .keyboardType(.default)
-                                        .focused($focusedField, equals: .note)
-                                        .lineLimit(1...4).autocorrectionDisabled(isLoan).accessibilityLabel("Izoh")
-                                }
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.vertical, 4)
-                                .frame(minHeight: AppControl.minimumHeight)
-                                .contentShape(Rectangle())
-                                .simultaneousGesture(TapGesture().onEnded { focusedField = .note }).ledgerFieldCard()
+                            LedgerNoteRow(note: $note, focus: $focusedField, isLoan: isLoan)
                         }
                         if entry == nil && kind == .expense && !isLoan && !fixedRepayment {
                             expenseDateSection.ledgerFieldCard()
@@ -196,41 +156,11 @@ struct LedgerEntryEditor: View {
             }.accessibilityIdentifier("hisob.entryScroll").scrollDismissesKeyboard(.interactively).background(HisobStyle.surface)
             .keyboardDismissBar(visible: focusedField != nil, identifier: "hisob.dismissKeyboard", dismiss: dismissKeyboard)
             .navigationDestination(isPresented: $choosingCategory) {
-                List {
-                    ForEach(selectableCategories.filter { entry?.isPlanned != true || !$0.isLoan }) { category in
-                        let tint = HisobStyle.categoryAccent(category, in: store.state.categories, scheme: colorScheme, fallback: HisobStyle.green)
-                        Button {
-                            categoryID = category.id
-                            choosingCategory = false
-                        } label: {
-                            HStack {
-                                Label {
-                                    Text(category.displayName).foregroundStyle(HisobStyle.ink)
-                                } icon: {
-                                    Image(systemName: category.symbol).foregroundStyle(tint)
-                                }
-                                Spacer()
-                                Image(systemName: category.id == categoryID ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(category.id == categoryID ? tint : HisobStyle.secondaryInk)
-                            }.contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                            .accessibilityLabel(category.displayName)
-                            .accessibilityAddTraits(category.id == categoryID ? .isSelected : [])
-                            .listRowBackground(category.id == categoryID ? HisobStyle.mint : HisobStyle.card)
-                    }
-                    Button {
-                        addingCategory = true
-                    } label: {
-                        Label("Kategoriya qo‘shish", systemImage: "plus.circle")
-                    }.foregroundStyle(HisobStyle.green).listRowBackground(HisobStyle.card)
-                }.groupedPageSpacing().scrollContentBackground(.hidden).background(HisobStyle.surface)
-                    .menuHeader("Kategoriya")
-                    .sheet(isPresented: $addingCategory) {
-                        LedgerAddCategoryView(kind: kind) { id in
-                            categoryID = id
-                            choosingCategory = false
-                        }
-                    }
+                LedgerCategoryPicker(kind: kind, categories: selectableCategories.filter { entry?.isPlanned != true || !$0.isLoan },
+                                     categoryID: categoryID) { id in
+                    categoryID = id
+                    choosingCategory = false
+                }
             }
             .formHeader(entry?.isPlanned == true ? "Chiqim rejasi" : repaymentFor != nil ? "Qarz to‘lovini kiritish" : entry == nil ? "Yangi yozuv" : "Yozuvni tahrirlash")
             .toolbar {
@@ -375,6 +305,128 @@ struct LedgerEntryEditor: View {
 
 }
 
+enum LedgerEditorField { case amount, note }
+
+struct LedgerAmountCard<Accessory: View>: View {
+    @Binding var text: String
+    let focus: FocusState<LedgerEditorField?>.Binding
+    let title: String
+    let identifier: String
+    @ViewBuilder let accessory: () -> Accessory
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(title).font(.subheadline).foregroundStyle(HisobStyle.secondaryInk)
+                Spacer()
+                accessory()
+            }
+            HStack(spacing: 8) {
+                LedgerAmountField(text: $text, large: true, label: "Summa, so‘m", identifier: identifier)
+                    .focused(focus, equals: .amount)
+                    .frame(minHeight: AppControl.minimumHeight)
+                Text("so‘m").font(.headline).foregroundStyle(HisobStyle.secondaryInk)
+            }
+        }.padding(16).background(HisobStyle.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+    }
+}
+
+struct LedgerCategoryButton: View {
+    @EnvironmentObject private var store: LedgerStore
+    @Environment(\.colorScheme) private var colorScheme
+    let kind: LedgerKind
+    let categoryID: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                LedgerFieldIcon(symbol: store.category(categoryID)?.symbol ?? "tag",
+                                color: HisobStyle.categoryAccent(store.category(categoryID), in: store.state.categories,
+                                                                 scheme: colorScheme, fallback: kind == .expense ? HisobStyle.expense : HisobStyle.green))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Kategoriya").font(.caption).foregroundStyle(HisobStyle.secondaryInk)
+                    Text(store.category(categoryID)?.displayName ?? "Tanlang").fontWeight(.medium)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(HisobStyle.secondaryInk)
+            }.frame(minHeight: AppControl.minimumHeight).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .accessibilityLabel("Kategoriya, " + (store.category(categoryID)?.displayName ?? "Tanlang"))
+            .accessibilityIdentifier("hisob.categoryPicker").ledgerFieldCard()
+    }
+}
+
+struct LedgerNoteRow: View {
+    @Binding var note: String
+    let focus: FocusState<LedgerEditorField?>.Binding
+    var isLoan = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            LedgerFieldIcon(symbol: "pencil", color: HisobStyle.ink)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Izoh").font(.caption).foregroundStyle(HisobStyle.secondaryInk).accessibilityHidden(true)
+                TextField("Izoh", text: $note, prompt: Text("Izoh yozing (ixtiyoriy)").foregroundColor(HisobStyle.secondaryInk), axis: .vertical)
+                    .foregroundStyle(HisobStyle.ink)
+                    .keyboardType(.default)
+                    .focused(focus, equals: .note)
+                    .lineLimit(1...4).autocorrectionDisabled(isLoan).accessibilityLabel("Izoh")
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 4)
+            .frame(minHeight: AppControl.minimumHeight)
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded { focus.wrappedValue = .note }).ledgerFieldCard()
+    }
+}
+
+struct LedgerCategoryPicker: View {
+    @EnvironmentObject private var store: LedgerStore
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var addingCategory = false
+    let kind: LedgerKind
+    let categories: [LedgerCategory]
+    let categoryID: String
+    let select: (String) -> Void
+
+    var body: some View {
+        List {
+            ForEach(categories) { category in
+                let tint = HisobStyle.categoryAccent(category, in: store.state.categories, scheme: colorScheme, fallback: HisobStyle.green)
+                Button {
+                    select(category.id)
+                } label: {
+                    HStack {
+                        Label {
+                            Text(category.displayName).foregroundStyle(HisobStyle.ink)
+                        } icon: {
+                            Image(systemName: category.symbol).foregroundStyle(tint)
+                        }
+                        Spacer()
+                        Image(systemName: category.id == categoryID ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(category.id == categoryID ? tint : HisobStyle.secondaryInk)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(category.displayName)
+                    .accessibilityAddTraits(category.id == categoryID ? .isSelected : [])
+                    .listRowBackground(category.id == categoryID ? HisobStyle.mint : HisobStyle.card)
+            }
+            Button {
+                addingCategory = true
+            } label: {
+                Label("Kategoriya qo‘shish", systemImage: "plus.circle")
+            }.foregroundStyle(HisobStyle.green).listRowBackground(HisobStyle.card)
+        }.groupedPageSpacing().scrollContentBackground(.hidden).background(HisobStyle.surface)
+            .menuHeader("Kategoriya")
+            .sheet(isPresented: $addingCategory) {
+                LedgerAddCategoryView(kind: kind) { id in
+                    select(id)
+                }
+            }
+    }
+}
+
 private struct LedgerFieldIcon: View {
     let symbol: String
     let color: Color
@@ -385,7 +437,7 @@ private struct LedgerFieldIcon: View {
     }
 }
 
-private extension View {
+extension View {
     func ledgerFieldCard() -> some View {
         padding(.horizontal, 12).padding(.vertical, 3)
             .foregroundStyle(HisobStyle.ink)
@@ -393,7 +445,7 @@ private extension View {
     }
 }
 
-private struct LedgerDateRow: View {
+struct LedgerDateRow: View {
     let title: String
     let symbol: String?
     @Binding var date: Date
@@ -486,6 +538,9 @@ struct LedgerSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if #available(iOS 18.0, *) {
+                    LedgerVoiceSettings().listRowBackground(HisobStyle.card)
+                }
                 Section("Hisob davri") {
                     ForEach(LedgerPeriodMode.allCases, id: \.self) { mode in
                         Button {
@@ -643,7 +698,7 @@ private struct LedgerCategorySection<Controls: View>: View {
 
 // Format synchronously in the native input delegate so fast typing cannot be
 // overwritten by a later SwiftUI onChange, and preserve the caret when spaces move.
-private struct LedgerAmountField: UIViewRepresentable {
+struct LedgerAmountField: UIViewRepresentable {
     @Binding var text: String
     let large: Bool
     let label: String

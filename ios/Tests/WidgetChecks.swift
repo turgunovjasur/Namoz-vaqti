@@ -4,8 +4,8 @@ import Foundation
     static func main() throws {
         let now = ReminderCalendar.date("2026-11-13")!.addingTimeInterval(15 * 3600 + 2 * 60)
         precondition(WidgetCatalog.modules == [.namoz, .hisob, .eslatmalar, .nasihat])
-        precondition(WidgetCatalog.modules.reduce(0) { $0 + WidgetCatalog.sizes(for: $1).count } == 11)
-        precondition(WidgetCatalog.sizes(for: .hisob) == [.small, .medium])
+        precondition(WidgetCatalog.modules.reduce(0) { $0 + WidgetCatalog.sizes(for: $1).count } == 12)
+        precondition(WidgetCatalog.sizes(for: .hisob) == [.small, .medium, .large])
         precondition(WidgetCatalog.sizes(for: .qori).isEmpty)
         precondition(WidgetCatalog.kind(for: .namoz) == "QoriNextPrayer")
         precondition(Set(WidgetCatalog.modules.map { WidgetCatalog.kind(for: $0) }).count == 4)
@@ -45,6 +45,7 @@ import Foundation
         let legacy = Data(#"{"finance":{"balance":"999999","income":"1","expense":"2","month":"2026-11"},"surahCount":5,"advice":[],"date":0}"#.utf8)
         let migrated = try JSONDecoder().decode(DashboardSnapshot.self, from: legacy)
         precondition(migrated.reminders.isEmpty)
+        precondition(!migrated.voiceRecordOnly && migrated.recentVoiceDrafts.isEmpty)
         let encoded = String(decoding: try JSONEncoder().encode(migrated), as: UTF8.self)
         precondition(!encoded.contains("999999") && !encoded.contains("finance") && !encoded.contains("surahCount"))
 
@@ -67,6 +68,6 @@ import Foundation
         precondition(events.contains { $0.reminder.title == "Future" && $0.due > now })
         state.items = []
         precondition(ReminderSchedule.plan(state: state, now: now).widget.isEmpty)
-        print("PASS: 11 widget sizes, privacy migration, unread/due boundaries, minute countdown, past/recurring reminders")
+        print("PASS: 12 widget sizes, privacy migration, unread/due boundaries, minute countdown, past/recurring reminders")
     }
 }

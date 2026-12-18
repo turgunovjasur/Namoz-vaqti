@@ -210,12 +210,46 @@ struct ReminderCompletion: Codable, Equatable, Identifiable {
     let due: Date
     let completedAt: Date
 }
+struct ChecklistProduct: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var name: String
+    var isChecked = false
+}
+
+struct ReminderChecklist: Identifiable, Codable, Equatable {
+    // When enabled, the corresponding PersonalReminder uses this same identifier.
+    var id = UUID()
+    var name = ""
+    var products: [ChecklistProduct] = []
+
+    var progress: String {
+        "\(products.filter(\.isChecked).count)/\(products.count) olindi"
+    }
+}
+
 struct ReminderState: Codable, Equatable {
     var version = 1
     var items: [PersonalReminder] = []
     var history: [ReminderCompletion] = []
     var notificationsEnabled = true
     var soundEnabled = true
+    var lists: [ReminderChecklist] = []
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decode(Int.self, forKey: .version)
+        items = try c.decode([PersonalReminder].self, forKey: .items)
+        history = try c.decode([ReminderCompletion].self, forKey: .history)
+        notificationsEnabled = try c.decode(Bool.self, forKey: .notificationsEnabled)
+        soundEnabled = try c.decode(Bool.self, forKey: .soundEnabled)
+        lists = try c.decodeIfPresent([ReminderChecklist].self, forKey: .lists) ?? []
+    }
+
+    func checklist(_ id: UUID) -> ReminderChecklist? {
+        lists.first { $0.id == id }
+    }
 }
 
 // Compare the actual inputs: JSON object-key order can change between encodes,

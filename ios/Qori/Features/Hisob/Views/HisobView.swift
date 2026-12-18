@@ -103,6 +103,9 @@ struct HisobView: View {
     @State private var filter = LedgerFilter()
     @State private var appliedMode: LedgerPeriodMode?
     @State private var editor: LedgerEditorRoute?
+    @State private var selectedDraft: LedgerVoiceDraft?
+    @State private var showsVoiceInbox = false
+    @AppStorage(LedgerVoicePreference.key) private var voiceEnabled = false
     @State private var settings = false
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var balanceHelp = false
@@ -119,6 +122,18 @@ struct HisobView: View {
                         let entries = store.entries(filter: filter, newestFirst: showsEntries)
                         LedgerPeriodSelector(filter: $filter)
                         balanceCard(entries: entries)
+                        if #available(iOS 18.0, *), voiceEnabled || !store.voiceDrafts.isEmpty {
+                            Button { showsVoiceInbox = true } label: {
+                                HStack {
+                                    Label("Qoralamalar", systemImage: "waveform").font(.headline)
+                                    Spacer()
+                                    Text("\(store.voiceDrafts.count) ta").monospacedDigit()
+                                    Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                                }.padding(.horizontal, 14).frame(minHeight: AppControl.minimumHeight)
+                                    .background(HisobStyle.mint, in: RoundedRectangle(cornerRadius: AppRadius.control))
+                            }.buttonStyle(.plain).foregroundStyle(HisobStyle.green)
+                                .accessibilityIdentifier("hisob.voice.inbox")
+                        }
                         summary(LedgerTotals(entries))
                         if let issue = loanAlerts.issue {
                             Label(issue, systemImage: "bell.badge").font(.footnote).foregroundStyle(HisobStyle.secondaryInk)
@@ -172,6 +187,10 @@ struct HisobView: View {
             .onChange(of: store.periodMode) { _ in applyMode() }
             .onChange(of: menus.pendingLedgerEntry) { _ in openWidgetEntry() }
             .sheet(item: $editor) { route in LedgerEntrySheet(entry: route.entry) }
+            .navigationDestination(isPresented: $showsVoiceInbox) {
+                if #available(iOS 18.0, *) { LedgerVoiceInbox(openDraft: $selectedDraft) }
+            }
+            .onChange(of: menus.pendingLedgerDraft) { _ in openWidgetEntry() }
             .sheet(isPresented: $settings) { LedgerSettingsView() }
             .sheet(isPresented: $balanceHelp) { balanceBreakdown }
             .tint(HisobStyle.green)
@@ -277,6 +296,14 @@ struct HisobView: View {
     }
 
     private func openWidgetEntry() {
+        if let id = menus.pendingLedgerDraft {
+            menus.pendingLedgerDraft = nil
+            if let draft = store.voiceDrafts.first(where: { $0.id == id }) {
+                selectedDraft = draft
+                showsVoiceInbox = true
+            }
+            return
+        }
         guard menus.pendingLedgerEntry, menus.preferences.contains(.hisob) else { return }
         menus.pendingLedgerEntry = false
         if store.isAvailable { editor = .init() }

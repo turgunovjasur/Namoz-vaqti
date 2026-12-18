@@ -1,163 +1,144 @@
 import SwiftUI
 
-struct ReminderEditorRoute: Identifiable {
-    let id = UUID()
-    var item: PersonalReminder?
+enum ReminderDestination: Hashable {
+    case search
+    case list(UUID)
 }
 
 struct ReminderListView: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var store: ReminderStore
     @EnvironmentObject private var prayers: ReminderPrayerTimes
     @EnvironmentObject private var notifications: ReminderNotifications
     @State private var browsingDate: Date?
-    @State private var pickingDate = false
-    @State private var editor: ReminderEditorRoute?
-    @State private var selected: ReminderOccurrence?
+    @State private var showingLists = false
     @State private var showSettings = false
-    @State private var now = Date()
-    @State private var schedule = ReminderDaySchedule(events: [], unresolved: [])
-    @State private var isVisible = false
-
-    private var refreshKey: ReminderListRefreshKey {
-        .init(active: isVisible && phase == .active, browsingDate: browsingDate,
-              items: store.state.items, prayerRevision: prayers.revision)
-    }
+    @State private var addingReminder = false
+    @State private var creatingList: ReminderChecklist?
+    @State private var selected: ReminderOccurrence?
+    @State private var unresolved: PersonalReminder?
+    @State private var path: [ReminderDestination] = []
 
     var body: some View {
-        NavigationStack {
-            content(now: now)
-            .menuHeader(browsingDate == nil ? AppModule.eslatmalar.title : "", module: .eslatmalar)
+        NavigationStack(path: $path) {
+            VStack(spacing: 0) {
+                Picker("Ko‘rinish", selection: $showingLists) {
+                    Text("Kalendar").tag(false)
+                    Text("Ro‘yxatlar").tag(true)
+                }.pickerStyle(.segmented).padding(.horizontal, AppSpacing.pageInset)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
+                        if showingLists {
+                            if store.state.lists.isEmpty {
+                                message("Hozircha ro‘yxatlar yo‘q", symbol: "checklist")
+                            }
+                            ForEach(store.state.lists) { list in
+                                ChecklistLink(list: list, subtitle: list.progress)
+                            }
+                        } else {
+                            TimelineView(.periodic(from: ReminderCalendar.start(Date()), by: 86400)) { _ in
+                                calendarPage(day: browsingDate ?? Date())
+                            }
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(AppSpacing.pageInset)
+                }
+            }
+            .background(Palette.paper)
+            .menuHeader("Eslatmalar", module: .eslatmalar)
             .toolbar {
-                if browsingDate != nil {
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        Button { browsingDate = nil } label: {
-                            Label("Eslatmalar", systemImage: "chevron.left").labelStyle(.titleAndIcon)
-                        }.accessibilityIdentifier("reminders.back")
+                AppToolbarActions {
+                    Button { path.append(.search) } label: {
+                        Label("Qidiruv", systemImage: "magnifyingglass").labelStyle(.iconOnly).appIconTarget()
                     }
-                } else {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button { showSettings = true } label: { ModuleSettingsIcon(module: .eslatmalar) }
-                    }
+                    Button { showSettings = true } label: { ModuleSettingsIcon(module: .eslatmalar) }
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                Button { editor = .init() } label: {
-                    Label("Eslatma qo‘shish", systemImage: "plus")
-                }.buttonStyle(AppPrimaryButtonStyle()).disabled(!store.isAvailable)
-                    .accessibilityIdentifier("reminders.add")
-                    .padding(.horizontal, AppSpacing.pageInset).padding(.vertical, 12).background(Palette.paper)
+                Button {
+                    if showingLists { creatingList = ReminderChecklist() } else { addingReminder = true }
+                } label: { Label(showingLists ? "Ro‘yxat yaratish" : "Eslatma qo‘shish", systemImage: "plus") }
+                .buttonStyle(AppPrimaryButtonStyle()).disabled(!store.isAvailable)
+                .accessibilityIdentifier(showingLists ? "reminders.createList" : "reminders.add")
+                .padding(.horizontal, AppSpacing.pageInset).padding(.vertical, 12).background(Palette.paper)
             }
-            .sheet(item: $editor) { ReminderEditor(item: $0.item) }
+            .navigationDestination(for: ReminderDestination.self) { target in
+                switch target {
+                case .list(let id): ReminderChecklistView(id: id)
+                case .search: ReminderSearchView()
+                }
+            }
+            .sheet(isPresented: $addingReminder) { ReminderEditor(item: nil, day: browsingDate) }
+            .sheet(item: $creatingList) { list in
+                ReminderEditor(item: nil, checklist: list, creatingList: true) { path.append(.list(list.id)) }
+            }
             .sheet(item: $selected) { ReminderDetailView(occurrence: $0) }
+            .sheet(item: $unresolved) { ReminderEditor(item: $0) }
             .sheet(isPresented: $showSettings) { ReminderSettingsView() }
-            .sheet(isPresented: $pickingDate) {
-                AppDayPicker(title: "Sana tanlash", date: browsingDate ?? Date(), calendar: ReminderCalendar.calendar,
-                             minimum: ReminderCalendar.selectableDays.lowerBound, maximum: ReminderCalendar.selectableDays.upperBound) {
-                    browsingDate = $0
-                }
-            }
+            .onAppear { prayers.browsingDay = browsingDate }
             .onChange(of: browsingDate) { prayers.browsingDay = $0 }
-            .alert("Eslatmalar", isPresented: Binding(get: { store.error != nil && store.isAvailable }, set: { if !$0 { store.error = nil } })) {
-                Button("Yopish", role: .cancel) { store.error = nil }
-            } message: { Text(store.error ?? "") }
+            .onDisappear { prayers.browsingDay = nil }
         }.tint(Palette.green)
-            .onAppear { isVisible = true; prayers.browsingDay = browsingDate }
-            .onDisappear { isVisible = false; prayers.browsingDay = nil }
-            .task(id: refreshKey) {
-                guard refreshKey.active else { return }
-                var loadedDay: Date?
-                while !Task.isCancelled {
-                    let date = Date()
-                    let day = ReminderCalendar.start(browsingDate ?? date)
-                    if loadedDay != day {
-                        schedule = ReminderSchedule.day(state: store.state, on: day, prayerTime: prayers.time)
-                        loadedDay = day
-                    }
-                    now = date
-                    let next = schedule.nextDisplayUpdate(after: date, showsCountdown: browsingDate == nil)
-                    do {
-                        try await Task.sleep(nanoseconds: UInt64(max(0.01, next.timeIntervalSinceNow) * 1_000_000_000))
-                    } catch { return }
+    }
+
+    private func calendarPage(day: Date) -> some View {
+        let state = store.state
+        let schedule = ReminderSchedule.day(state: state, on: day, prayerTime: prayers.time)
+        return VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
+            ReminderMonthCalendar(selected: ReminderCalendar.start(day), marked: { date in
+                let events = ReminderSchedule.day(state: state, on: date, prayerTime: prayers.time)
+                return !events.events.isEmpty || !events.unresolved.isEmpty
+            }) { date in
+                browsingDate = ReminderCalendar.calendar.isDateInToday(date) ? nil : date
+            }
+            Text(dayTitle(day)).font(.headline).foregroundStyle(Palette.ink)
+                .accessibilityIdentifier("reminders.dayHeading")
+            if schedule.events.isEmpty && schedule.unresolved.isEmpty && store.isAvailable {
+                message("Bu kun uchun eslatmalar yo‘q", symbol: "bell")
+                    .accessibilityIdentifier("reminders.empty")
+            }
+            VStack(spacing: 0) {
+                ForEach(schedule.events) { event in
+                    let list = state.checklist(event.reminder.id)
+                    Button {
+                        if let list { path.append(.list(list.id)) } else { selected = event }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Text(ReminderCalendar.time(event.due)).font(.headline).monospacedDigit()
+                            Divider()
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(event.reminder.title).font(.headline)
+                                Text(list?.progress ?? event.reminder.whenTitle()).font(.subheadline)
+                                if list == nil {
+                                    Text(event.reminder.whenSubtitle()).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }.padding(14).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("reminders.row." + event.reminder.id.uuidString)
+                    if event.id != schedule.events.last?.id { Divider().padding(.leading, 14) }
+                }
+            }.foregroundStyle(Palette.ink).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+            if !schedule.unresolved.isEmpty {
+                Text("Namoz jadvali kutilmoqda").font(.headline)
+                ForEach(schedule.unresolved) { item in
+                    Button(item.title) {
+                        if state.checklist(item.id) != nil { path.append(.list(item.id)) } else { unresolved = item }
+                    }.accessibilityIdentifier("reminders.unresolved." + item.id.uuidString)
                 }
             }
+            notices
+        }
     }
 
-    private func content(now: Date) -> some View {
-        return VStack(spacing: 0) {
-            // Kept outside the scrolling list, so day navigation is always available.
-            if let browsingDate { browserHeader(date: browsingDate) }
-            ScrollView {
-                VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
-                    if browsingDate == nil { todayHeader(now: now) }
-                    notices
-                    if schedule.events.isEmpty && schedule.unresolved.isEmpty && store.isAvailable {
-                        VStack(spacing: 12) {
-                            Image(systemName: "bell").font(.title).foregroundStyle(Palette.green)
-                                .accessibilityHidden(true)
-                            Text(browsingDate == nil ? "Bugun uchun eslatmalar yo‘q" : "Bu kun uchun eslatmalar yo‘q")
-                                .font(.headline).multilineTextAlignment(.center).accessibilityIdentifier("reminders.empty")
-                        }.frame(maxWidth: .infinity).padding(30)
-                            .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
-                    }
-                    if browsingDate == nil && !schedule.events.isEmpty {
-                        section("Oldinda", events: schedule.upcoming(at: now), elapsed: false, now: now)
-                        currentTimeDivider(now: now)
-                        section("O‘tgan", events: schedule.elapsed(at: now), elapsed: true, now: now)
-                    } else if !schedule.events.isEmpty {
-                        rows(schedule.events, now: now)
-                    }
-                    if !schedule.unresolved.isEmpty { unresolvedSection }
-                }.padding(AppSpacing.pageInset)
-            }.id(browsingDate.map(ReminderCalendar.key) ?? "today")
-        }.background(Palette.paper)
+    private func dayTitle(_ date: Date) -> String {
+        if ReminderCalendar.calendar.isDateInToday(date) { return "Bugun, " + ReminderCalendar.dayAndMonth(date) }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "uz_Latn_UZ")
+        format.timeZone = ReminderCalendar.calendar.timeZone
+        format.dateFormat = "EEEE, d-MMMM yyyy"
+        let title = format.string(from: date)
+        return title.prefix(1).uppercased() + title.dropFirst()
     }
-
-    private func todayHeader(now: Date) -> some View {
-        HStack(alignment: .top) {
-            Text("Bugun, " + shortDate(now)).font(.subheadline.weight(.medium))
-                .padding(.vertical, 8)
-            Spacer()
-            Button { browsingDate = ReminderCalendar.start(now) } label: {
-                HStack(spacing: 5) { Text("Barchasi"); Image(systemName: "chevron.right").font(.caption.bold()) }
-                    .padding(.vertical, 8)
-            }.foregroundStyle(Palette.green).accessibilityIdentifier("reminders.browse")
-                .accessibilityHint("Sana bo‘yicha eslatmalarni ko‘rish")
-        }.foregroundStyle(Palette.ink)
-    }
-
-    private func browserHeader(date: Date) -> some View {
-        HStack(spacing: 10) {
-            dayArrow(-1, date: date)
-            Button { pickingDate = true } label: {
-                VStack(spacing: 5) {
-                    HStack(spacing: 5) {
-                        Text(dayTitle(date)).font(.headline).multilineTextAlignment(.center)
-                        Image(systemName: "chevron.down").font(.caption.weight(.semibold))
-                    }
-                    Text(schedule.unresolved.isEmpty ? "\(schedule.events.count) ta eslatma" :
-                            "\(schedule.events.count) ta belgilangan · \(schedule.unresolved.count) ta jadval kutmoqda")
-                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                }.frame(maxWidth: .infinity, minHeight: AppControl.minimumHeight)
-                    .contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityIdentifier("reminders.browse.date")
-                .accessibilityHint("Sana tanlash kalendarini ochish")
-            dayArrow(1, date: date)
-        }.foregroundStyle(Palette.ink).padding(.horizontal, AppSpacing.pageInset).padding(.top, AppSpacing.pageInset)
-    }
-
-    private func dayArrow(_ offset: Int, date: Date) -> some View {
-        Button { browsingDate = ReminderCalendar.adding(offset, to: date) } label: {
-            Image(systemName: offset < 0 ? "chevron.left" : "chevron.right")
-                .font(.headline).frame(width: AppControl.minimumHeight, height: AppControl.minimumHeight)
-                .background(Palette.green.opacity(0.07), in: RoundedRectangle(cornerRadius: AppRadius.control))
-        }.buttonStyle(.plain)
-            .disabled(offset < 0 ? ReminderCalendar.key(date) <= "2000-01-01" : ReminderCalendar.key(date) >= "2100-12-31")
-            .accessibilityIdentifier(offset < 0 ? "reminders.browse.previous" : "reminders.browse.next")
-            .accessibilityLabel(offset < 0 ? "Oldingi kun" : "Keyingi kun")
-    }
-
     @ViewBuilder private var notices: some View {
         if !store.isAvailable { message(store.error ?? "Eslatmalarni ochib bo‘lmadi", symbol: "exclamationmark.triangle") }
         if store.state.notificationsEnabled, let issue = notifications.issue {
@@ -170,126 +151,108 @@ struct ReminderListView: View {
         if let issue = prayers.issue { message(issue, symbol: "wifi.slash") }
     }
 
-    private func currentTimeDivider(now: Date) -> some View {
-        HStack(spacing: 12) {
-            Rectangle().frame(height: 1)
-            Text("Hozir " + ReminderCalendar.time(now))
-                .font(.subheadline.weight(.semibold)).monospacedDigit().fixedSize()
-                .accessibilityIdentifier("reminders.now")
-            Rectangle().frame(height: 1)
-        }.foregroundStyle(Palette.green).padding(.vertical, 6)
-            .accessibilityElement(children: .contain)
-    }
-
-    @ViewBuilder private func section(_ title: String, events: [ReminderOccurrence], elapsed: Bool, now: Date) -> some View {
-        if !events.isEmpty {
-            VStack(alignment: .leading, spacing: AppSpacing.headingGap) {
-                Text(title).font(.title3.bold()).foregroundStyle(Palette.ink)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier(elapsed ? "reminders.elapsed" : "reminders.upcoming")
-                VStack(spacing: AppSpacing.cardGap) {
-                    ForEach(events) { event in
-                        row(event, elapsed: elapsed,
-                            countdown: !elapsed && event.id == events.first?.id ? timeRemaining(until: event.due, now: now) : nil)
-                            .background(elapsed ? Palette.card : Palette.upcoming,
-                                        in: RoundedRectangle(cornerRadius: AppRadius.card))
-                    }
-                }
-            }
-        }
-    }
-
-    private var unresolvedSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.headingGap) {
-            Text("Namoz jadvali kutilmoqda").font(.headline).accessibilityAddTraits(.isHeader)
-            VStack(spacing: AppSpacing.cardGap) {
-                ForEach(schedule.unresolved) { item in
-                    Button { editor = .init(item: item) } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(item.title).font(.headline)
-                                scheduleSummary(item)
-                                Text(item.timingLabel).font(.caption).foregroundStyle(.secondary)
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "pencil").font(.subheadline).foregroundStyle(Palette.green)
-                        }.padding(16).background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
-                    }.buttonStyle(.plain).accessibilityHint("Eslatmani tahrirlash")
-                        .accessibilityIdentifier("reminders.unresolved." + item.id.uuidString)
-                }
-            }
-        }
-    }
-
-    private func rows(_ events: [ReminderOccurrence], now: Date) -> some View {
-        VStack(spacing: 0) {
-            ForEach(events) { event in
-                row(event, elapsed: event.due <= now)
-                    .background(event.due <= now ? Color.primary.opacity(0.045) : Color.clear)
-                if event.id != events.last?.id { Divider().padding(.horizontal, 16) }
-            }
-        }.background(Palette.card).clipShape(RoundedRectangle(cornerRadius: AppRadius.card))
-    }
-
-    private func row(_ event: ReminderOccurrence, elapsed: Bool, countdown: String? = nil) -> some View {
-        Button { selected = event } label: {
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                : AnyLayout(HStackLayout(spacing: 16))
-            layout {
-                Text(ReminderCalendar.time(event.due)).font(.title2.bold()).monospacedDigit()
-                    .fixedSize(horizontal: true, vertical: false)
-                if !dynamicTypeSize.isAccessibilitySize {
-                    Rectangle().fill(elapsed ? Color.secondary.opacity(0.35) : Palette.green.opacity(0.2))
-                        .frame(width: 1).padding(.vertical, 4)
-                }
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(event.reminder.title).font(.headline).multilineTextAlignment(.leading)
-                    scheduleSummary(event.reminder)
-                    if event.reminder.timeKind == .prayer {
-                        Text(event.reminder.timingLabel).font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let countdown {
-                        Text(countdown).font(.subheadline.weight(.medium))
-                            .foregroundStyle(Palette.green).padding(.top, 3)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: 64).padding(.horizontal, 16).padding(.vertical, 18)
-                .foregroundStyle(elapsed ? Palette.mutedInk : Palette.ink)
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityIdentifier("reminders.row." + event.reminder.id.uuidString)
-            .accessibilityHint("Eslatma tafsilotlarini ko‘rish")
-    }
-
-    private func timeRemaining(until due: Date, now: Date) -> String {
-        let seconds = due.timeIntervalSince(now)
-        if seconds < 60 { return "Bir daqiqadan kam qoldi" }
-        let minutes = Int(ceil(seconds / 60))
-        if minutes < 60 { return "\(minutes) daqiqadan so‘ng" }
-        let hours = minutes / 60, remainder = minutes % 60
-        return remainder == 0 ? "\(hours) soatdan so‘ng" : "\(hours) soat \(remainder) daqiqadan so‘ng"
-    }
-
-    private func scheduleSummary(_ item: PersonalReminder) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(item.whenTitle()).font(.subheadline.weight(.medium)).lineLimit(1)
-            Text(item.whenSubtitle()).font(.caption).foregroundStyle(.secondary)
-                .lineLimit(1).truncationMode(.tail)
-        }
-    }
-
-    private func shortDate(_ date: Date) -> String {
-        let f = DateFormatter(); f.locale = Locale(identifier: "uz_Latn_UZ")
-        f.timeZone = ReminderCalendar.calendar.timeZone; f.dateFormat = "d-MMMM"
-        return f.string(from: date)
-    }
-    private func dayTitle(_ date: Date) -> String {
-        let weekdays = ["Yakshanba", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"]
-        let year = ReminderCalendar.calendar.component(.year, from: date)
-        let suffix = year == ReminderCalendar.calendar.component(.year, from: Date()) ? "" : " \(year)"
-        return weekdays[ReminderCalendar.calendar.component(.weekday, from: date) - 1] + ", " + shortDate(date) + suffix
-    }
     private func message(_ text: String, symbol: String) -> some View {
         Label(text, systemImage: symbol).font(.footnote).foregroundStyle(.secondary)
+    }
+}
+
+
+/// Inline version of the day picker. Each date is a separate native button,
+/// so the hit target and its accessibility label always refer to the same day.
+private struct ReminderMonthCalendar: View {
+    let selected: Date
+    let marked: (Date) -> Bool
+    let select: (Date) -> Void
+    @State private var month: Date
+    @State private var choosingMonth = false
+    private let calendar = ReminderCalendar.calendar
+
+    init(selected: Date, marked: @escaping (Date) -> Bool, select: @escaping (Date) -> Void) {
+        self.selected = selected
+        self.marked = marked
+        self.select = select
+        _month = State(initialValue: ReminderCalendar.calendar.dateInterval(of: .month, for: selected)!.start)
+    }
+
+    var body: some View {
+        let offset = (calendar.component(.weekday, from: month) + 5) % 7
+        let days = calendar.range(of: .day, in: .month, for: month)!.count
+        VStack(spacing: 4) {
+            HStack {
+                monthArrow(-1)
+                Spacer()
+                Button { choosingMonth = true } label: {
+                    Text(monthTitle).font(.headline)
+                }
+                Spacer()
+                monthArrow(1)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
+                ForEach(ReminderCalendar.weekdays, id: \.0) { _, label in
+                    Text(label).font(.caption).foregroundStyle(Palette.mutedInk)
+                }
+                ForEach(0..<(offset + days), id: \.self) { position in
+                    if position < offset {
+                        Color.clear.frame(height: AppControl.minimumHeight).accessibilityHidden(true)
+                    } else {
+                        dayCell(ReminderCalendar.adding(position - offset, to: month))
+                    }
+                }
+            }
+        }
+        .padding(8).foregroundStyle(Palette.ink)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+        .onChange(of: selected) { day in
+            month = calendar.dateInterval(of: .month, for: day)!.start
+        }
+        .sheet(isPresented: $choosingMonth) {
+            AppDayPicker(title: "Sana tanlash", date: selected, calendar: calendar,
+                         minimum: ReminderCalendar.selectableDays.lowerBound,
+                         maximum: ReminderCalendar.selectableDays.upperBound, marked: marked) { day in
+                month = calendar.dateInterval(of: .month, for: day)!.start
+                select(day)
+            }
+        }
+    }
+
+    private var monthTitle: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "uz_Latn_UZ")
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "LLLL yyyy"
+        return formatter.string(from: month).capitalized
+    }
+
+    private func monthArrow(_ step: Int) -> some View {
+        let target = calendar.date(byAdding: .month, value: step, to: month)!
+        return Button { month = target } label: {
+            Image(systemName: step < 0 ? "chevron.left" : "chevron.right").appIconTarget()
+        }.foregroundStyle(Palette.green)
+            .disabled(!ReminderCalendar.selectableDays.contains(target))
+            .accessibilityLabel(step < 0 ? "Oldingi oy" : "Keyingi oy")
+            .accessibilityIdentifier(step < 0 ? "reminders.previousMonth" : "reminders.nextMonth")
+    }
+
+    private func dayCell(_ day: Date) -> some View {
+        let selectedDay = calendar.isDate(day, inSameDayAs: selected)
+        let hasEvents = marked(day)
+        return Button { select(day) } label: {
+            ZStack(alignment: .bottom) {
+                Text(String(calendar.component(.day, from: day)))
+                    .font(.body.weight(selectedDay ? .semibold : .regular))
+                    .foregroundStyle(selectedDay ? Color.white : Palette.ink)
+                    .frame(maxWidth: .infinity, minHeight: AppControl.minimumHeight)
+                    .background(selectedDay ? Palette.buttonGreen : .clear,
+                                in: RoundedRectangle(cornerRadius: AppRadius.control))
+                if hasEvents {
+                    Circle().fill(selectedDay ? Color.white : Palette.green).frame(width: 5, height: 5)
+                        .padding(.bottom, 3)
+                }
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .accessibilityLabel(ReminderCalendar.fullDateLabel(day))
+            .accessibilityValue(hasEvents ? "Eslatma bor" : "")
+            .accessibilityAddTraits(selectedDay ? .isSelected : [])
+            .accessibilityIdentifier("reminders.day." + ReminderCalendar.key(day))
     }
 }

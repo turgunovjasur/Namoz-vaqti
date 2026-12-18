@@ -8,7 +8,7 @@ struct QoriApp: App {
     @StateObject private var nasihat: NasihatStore
     @StateObject private var adviceAlerts = AdviceNotifications()
     @StateObject private var loanAlerts = LedgerLoanAlerts()
-    @StateObject private var ledger = LedgerStore()
+    @StateObject private var ledger = LedgerStore.shared
     @StateObject private var reminders = ReminderStore()
     @StateObject private var reminderPrayers = ReminderPrayerTimes()
     @StateObject private var reminderNotifications = ReminderNotifications()
@@ -18,6 +18,8 @@ struct QoriApp: App {
     @State private var openedReminder: ReminderOccurrence?
     @State private var clockRevision = 0
     @Environment(\.scenePhase) private var phase
+    @AppStorage(LedgerVoicePreference.key) private var voiceEnabled = false
+    @AppStorage(LedgerVoicePreference.modeKey) private var voiceMode: LedgerVoiceMode = .automatic
     @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
     @AppStorage("namoz.region") private var regionID = "Toshkent"
     @AppStorage(PrayerPreferences.key) private var preferences = Data()
@@ -86,10 +88,20 @@ struct QoriApp: App {
             .sheet(isPresented: $menus.showingSettings) { AppSettingsView(initial: menus.preferences) }
             .environmentObject(menus).environmentObject(alerts)
             .environmentObject(nasihat).environmentObject(adviceAlerts).environmentObject(ledger).environmentObject(loanAlerts)
+            .environmentObject(LedgerVoiceProcessor.shared)
             .environmentObject(reminders).environmentObject(reminderPrayers).environmentObject(reminderNotifications)
             .environmentObject(vird).environmentObject(virdNotifications)
             .sheet(item: $openedReminder) { event in
-                ReminderDetailView(occurrence: event).environmentObject(reminders).environmentObject(reminderPrayers)
+                Group {
+                    if reminders.state.checklist(event.reminder.id) != nil {
+                        NavigationStack {
+                            ReminderChecklistView(id: event.reminder.id)
+                                .toolbar { SheetCloseAction { openedReminder = nil } }
+                        }
+                    } else {
+                        ReminderDetailView(occurrence: event)
+                    }
+                }.environmentObject(reminders).environmentObject(reminderPrayers)
                     .environmentObject(reminderNotifications)
             }
             .environment(\.defaultMinListRowHeight, AppControl.minimumHeight)
@@ -100,12 +112,25 @@ struct QoriApp: App {
             .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
                 clockRevision += 1
             }
+            .onChange(of: ledger.voiceDrafts.map(\.id)) { _ in
+                if #available(iOS 18, *) { LedgerVoiceRecorder.shared.refreshWidget() }
+            }
             .onChange(of: ledger.state.entries) { _ in
                 loanAlerts.refresh(store: ledger, enabled: menus.preferences.contains(.hisob), askPermission: true,
                                    limit: budget.loans)
             }
             .task(id: "\(phase == .active)/\(menus.preferences.contains(.hisob))/\(budget.loans)/\(clockRevision)") {
                 if phase == .active { loanAlerts.refresh(store: ledger, enabled: menus.preferences.contains(.hisob), limit: budget.loans) }
+            }
+            .task(id: "\(phase == .active)/\(voiceEnabled)/\(voiceMode.rawValue)/\(menus.preferences.contains(.hisob))") {
+                if !voiceEnabled || !menus.preferences.contains(.hisob) {
+                    LedgerVoiceProcessor.shared.cancelAll()
+                } else if voiceMode == .recordOnly {
+                    LedgerVoiceProcessor.shared.cancelAutomatic()
+                } else if phase == .active {
+                    LedgerVoiceProcessor.shared.resumeAutomaticDrafts()
+                }
+                publishDashboard()
             }
             .onChange(of: menus.preferences) { _ in applyModules(); publishDashboard() }
             .onReceive(alerts.$nasihatNotificationID) { id in
@@ -220,7 +245,7 @@ struct QoriApp: App {
         case .namoz: PrayerTimesView()
         case .qori: LibraryView()
         case .nasihat: NasihatView()
-        case .hisob: HisobView()
+        case .hisob: HisobView().id(menus.ledgerNavigationID)
         case .eslatmalar: ReminderListView()
         }
     }
@@ -302,6 +327,11 @@ struct QoriApp: App {
         if changed == true { WidgetCenter.shared.reloadAllTimelines() }
     }
     private func updateDashboard(_ snapshot: inout DashboardSnapshot, at now: Date) {
+        snapshot.voiceEnabled = voiceEnabled && menus.preferences.contains(.hisob)
+        if #available(iOS 18, *) {
+            let enabled = snapshot.voiceEnabled
+            LedgerVoiceRecorder.shared.updateWidgetSnapshot(&snapshot, enabled: enabled)
+        }
         if !menus.preferences.contains(.nasihat) {
             snapshot.advice = []
         } else if nasihat.isReady {
@@ -323,12 +353,18 @@ struct QoriApp: App {
 #if DEBUG && targetEnvironment(simulator)
 private struct HisobHistoryPreview: View {
     @StateObject private var ledger: LedgerStore
+    @StateObject private var processor: LedgerVoiceProcessor
 
     private let sampleLoans: Bool
 
     init(sampleLoans: Bool = false) {
         self.sampleLoans = sampleLoans
-        _ledger = StateObject(wrappedValue: Self.makeStore(sampleLoans: sampleLoans))
+        let store = Self.makeStore(sampleLoans: sampleLoans)
+        _ledger = StateObject(wrappedValue: store)
+        _processor = StateObject(wrappedValue: LedgerVoiceProcessor(ledger: store) { _ in
+            .init(transcript: "Somsaga 20 ming so‘m.",
+                  items: [.init(label: "Somsa", amount: "20000", kind: .expense, categoryID: "expense.food")])
+        })
     }
 
     private static func makeStore(sampleLoans: Bool) -> LedgerStore {
@@ -336,6 +372,38 @@ private struct HisobHistoryPreview: View {
             return LedgerStore(directory: URL.cachesDirectory.appendingPathComponent("HisobHistoryPreview"))
         }
         let store = LedgerStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        if let encoded = ProcessInfo.processInfo.environment["HISOB_TEST_VOICE_AUDIO"],
+           let data = Data(base64Encoded: encoded) {
+            let id = UUID()
+            let audio = store.voiceFile(id)
+            do {
+                try FileManager.default.createDirectory(at: audio.deletingLastPathComponent(), withIntermediateDirectories: true)
+                if ProcessInfo.processInfo.environment["HISOB_TEST_VOICE_RAW_BATCH"] == "1" {
+                    for _ in 0..<3 {
+                        let raw = UUID()
+                        try data.write(to: store.voiceFile(raw))
+                        try store.registerRecording(raw, mode: .recordOnly)
+                    }
+                    return store
+                }
+                try data.write(to: audio)
+                try store.registerRecording(id)
+                try store.updateVoiceDraft(id) { $0.receive(.init(transcript: "Somsaga 20 ming, choyga 5 ming.",
+                    items: [.init(label: "Somsa", amount: "20000", kind: .expense, categoryID: "expense.food"),
+                            .init(label: "Choy", amount: "5000", kind: .expense, categoryID: "expense.food")])) }
+                if ProcessInfo.processInfo.environment["HISOB_TEST_VOICE_BATCH"] == "1" {
+                    let taxi = UUID()
+                    try data.write(to: store.voiceFile(taxi))
+                    try store.registerRecording(taxi, mode: .recordOnly)
+                    try store.updateVoiceDraft(taxi) { $0.receive(.init(transcript: "Taksiga 15 ming so‘m.",
+                        items: [.init(label: "Taksi", amount: "15000", kind: .expense, categoryID: "expense.transport")])) }
+                    let raw = UUID()
+                    try data.write(to: store.voiceFile(raw))
+                    try store.registerRecording(raw, mode: .recordOnly)
+                }
+            } catch { preconditionFailure("Voice UI fixture: \(error)") }
+            return store
+        }
         let today = Date()
         let start = LedgerDate.calendar.date(byAdding: .day, value: -7, to: today)!
         let yesterday = LedgerDate.calendar.date(byAdding: .day, value: -1, to: today)!
@@ -360,7 +428,7 @@ private struct HisobHistoryPreview: View {
             } else {
                 NavigationStack { LedgerHistoryView(initial: ledger.defaultFilter) }
             }
-        }.environmentObject(ledger)
+        }.environmentObject(ledger).environmentObject(processor)
     }
 }
 #endif

@@ -53,6 +53,13 @@ done
 
 sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 architecture="$(uname -m)"
+xcrun --sdk iphonesimulator swiftc -module-cache-path "$check_dir/sim-cache" \
+    -target "$architecture-apple-ios16.0-simulator" -sdk "$sdk" \
+    ios/Shared/Modules/AppModules.swift ios/Shared/Modules/LedgerRecordingActivity.swift \
+    "$hisob/Models/Ledger.swift" "$hisob/Services/LedgerStore.swift" \
+    "$hisob/Services/LedgerVoiceRecorder.swift" "$hisob/Services/LedgerVoiceProcessor.swift" \
+    ios/Tests/LedgerVoicePrivacyChecks.swift -o "$check_dir/voice-privacy"
+xcrun simctl spawn "$simulator_id" "$check_dir/voice-privacy"
 qori=ios/Qori/Features/Qori
 xcrun --sdk iphonesimulator swiftc -module-cache-path "$check_dir/sim-cache" \
     -target "$architecture-apple-ios16.0-simulator" -sdk "$sdk" \

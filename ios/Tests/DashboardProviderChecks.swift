@@ -37,8 +37,54 @@ import WidgetKit
         precondition(advice.entries.first!.dashboard.unreadAdviceCount(at: now) == 0)
         precondition(advice.entries.contains { $0.date == due && $0.dashboard.unreadAdviceCount(at: $0.date) == 1 })
         provider.module = .hisob
+        let beforeOptIn = await provider.timeline()
+        precondition(beforeOptIn.entries.allSatisfy { !$0.dashboard.voiceEnabled })
+        try store.updateSnapshot { $0.voiceEnabled = true }
         let finance = await provider.timeline()
+        precondition(finance.entries.allSatisfy { $0.dashboard.voiceEnabled })
         precondition(finance.entries.allSatisfy { $0.module == .hisob })
+        let draftID = UUID()
+        try store.updateSnapshot { $0.voiceState = .recording(draftID, started: now) }
+        let recording = await provider.timeline()
+        precondition(recording.entries.first?.dashboard.voiceState == .recording(draftID, started: now))
+        precondition(recording.entries.contains {
+            $0.date == now.addingTimeInterval(LedgerWidgetVoiceState.recordingLimit) &&
+            $0.dashboard.voiceState == .saved(draftID, analyzing: false)
+        })
+        let earlier = UUID(), previous = UUID()
+        try store.updateSnapshot {
+            $0.voiceRecordOnly = true
+            $0.recentVoiceDrafts = [.init(id: previous, createdAt: now.addingTimeInterval(-60)),
+                                    .init(id: earlier, createdAt: now.addingTimeInterval(-120))]
+        }
+        for state: LedgerWidgetVoiceState in [.saved(draftID, analyzing: true), .ready(draftID),
+                                               .audioOnly(draftID), .analysisFailed(draftID), .startFailed] {
+            try store.updateSnapshot { $0.voiceState = state }
+            let result = await provider.timeline()
+            precondition(result.entries.allSatisfy { $0.dashboard.voiceState == state })
+            precondition(result.entries.allSatisfy { $0.dashboard.recentVoiceDrafts.map(\.id) == [previous, earlier] })
+            precondition(state == .startFailed ? state.draftID == nil : state.draftID == draftID)
+        }
+        let until = now.addingTimeInterval(1)
+        try store.updateSnapshot {
+            $0.voiceState = .audioOnly(draftID)
+            $0.voiceConfirmationUntil = until
+            $0.voiceConfirmationDraftID = draftID
+            $0.recentVoiceDrafts.insert(.init(id: draftID, createdAt: now), at: 0)
+        }
+        let stopped = await provider.timeline()
+        precondition(stopped.entries.first?.dashboard.voiceConfirmationUntil == until)
+        precondition(stopped.entries.contains { $0.date == until && $0.dashboard.voiceConfirmationUntil == nil })
+        precondition(stopped.entries.first!.dashboard.visibleVoiceDrafts(at: now).map(\.id) == [previous, earlier])
+        precondition(stopped.entries.allSatisfy { entry in
+            let expected = entry.date < until ? [previous, earlier] : [draftID, previous]
+            return entry.dashboard.visibleVoiceDrafts(at: entry.date).map(\.id) == expected
+        })
+        provider.now = { until.addingTimeInterval(2) }
+        let late = await provider.timeline()
+        precondition(late.entries.allSatisfy { $0.dashboard.voiceConfirmationUntil == nil })
+        precondition(WidgetCatalog.voiceDraftID(WidgetCatalog.voiceDraftURL(draftID)) == draftID)
+        precondition(WidgetCatalog.voiceDraftID(WidgetCatalog.addEntryURL) == nil)
         if #available(iOS 18, *) {
             let format = WidgetCountdown.format
             let end = WidgetCountdown.roundedEnd(due)

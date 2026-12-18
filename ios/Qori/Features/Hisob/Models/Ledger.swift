@@ -57,6 +57,7 @@ struct LedgerEntry: Codable, Identifiable, Equatable {
     var day: String // Date-only, never shifted by a timezone change.
     var createdAt: Date
     var dueDay: String?
+    var fromVoice: Bool?
     var loanID: UUID? // Repayments point to the original loan entry.
     var salaryMonth: String?
     var status: Status?
@@ -73,7 +74,86 @@ struct LedgerEntry: Codable, Identifiable, Equatable {
     }
 }
 
+/// One capture owns one original file and one editable proposal, even for itemized speech.
+struct LedgerVoiceFields: Codable, Equatable {
+    var kind = LedgerKind.expense
+    var amount = ""
+    var categoryID = ""
+    var note = ""
+    var day: String
+}
+
+struct LedgerVoiceAnalysis: Codable, Equatable {
+    struct Item: Codable, Equatable {
+        var label: String
+        var amount: String? // Decimal so‘m. Unknown amounts stay empty for review.
+        var kind: LedgerKind?
+        var categoryID: String?
+    }
+    var transcript: String
+    var items: [Item]
+
+    func proposal(day: String) -> LedgerVoiceFields {
+        var fields = LedgerVoiceFields(day: day)
+        let kinds = Set(items.compactMap(\.kind))
+        if let first = items.first?.kind { fields.kind = first }
+        let amounts = items.map { $0.amount.flatMap { try? LedgerMoney.parse($0) } }
+        if !items.isEmpty, kinds.count == 1, items.allSatisfy({ $0.kind != nil }),
+           amounts.allSatisfy({ $0 != nil }) {
+            let total = amounts.compactMap { $0 }.reduce(Decimal.zero) { $0 + Decimal($1) }
+            if total <= Decimal(LedgerMoney.maximum) { fields.amount = LedgerMoney.text(total) }
+        }
+        let category = items.first?.categoryID
+        if let category, items.allSatisfy({ $0.categoryID == category && $0.kind == fields.kind }) {
+            fields.categoryID = category
+        }
+        fields.note = zip(items, amounts).map { item, amount in
+            let direction = kinds.count > 1 ? item.kind.map { $0.title + " · " } ?? "" : ""
+            return direction + item.label + (amount.map { " — " + LedgerMoney.text(Decimal($0)) + " so‘m" } ?? "")
+        }.joined(separator: "\n")
+        if fields.note.isEmpty { fields.note = transcript }
+        return fields
+    }
+}
+
+enum LedgerVoiceMode: String, Codable, CaseIterable {
+    case automatic, recordOnly
+}
+
+struct LedgerVoiceDraft: Identifiable, Codable, Equatable {
+    let id: UUID
+    let createdAt: Date
+    let day: String
+    var captureMode: LedgerVoiceMode?
+    var effectiveCaptureMode: LedgerVoiceMode { captureMode ?? .automatic }
+    var analysis: LedgerVoiceAnalysis?
+    var edits: LedgerVoiceFields?
+    var fields: LedgerVoiceFields {
+        return edits ?? analysis?.proposal(day: day) ?? .init(day: day)
+    }
+    var title: String {
+        if let editedNote = edits?.note, !editedNote.isEmpty { return editedNote }
+        let labels = analysis?.items.map(\.label) ?? []
+        return labels.isEmpty ? "Ovozli yozuv" : labels.joined(separator: " va ")
+    }
+
+    mutating func receive(_ result: LedgerVoiceAnalysis) {
+        let before = analysis?.proposal(day: day) ?? .init(day: day)
+        analysis = result
+        guard var edited = edits else { return }
+        let proposal = result.proposal(day: day)
+        if edited.kind == before.kind {
+            edited.kind = proposal.kind
+            if edited.categoryID == before.categoryID { edited.categoryID = proposal.categoryID }
+        }
+        if edited.amount == before.amount { edited.amount = proposal.amount }
+        if edited.note == before.note { edited.note = proposal.note }
+        edits = edited
+    }
+}
+
 struct LedgerState: Codable, Equatable {
+    var voiceDrafts: [LedgerVoiceDraft]?
     var version = 2
     var openingBalance: Int64 = 0
     var entries: [LedgerEntry] = []

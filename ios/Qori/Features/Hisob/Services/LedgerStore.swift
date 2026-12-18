@@ -3,6 +3,7 @@ import Combine
 
 @MainActor
 final class LedgerStore: ObservableObject {
+    static let shared = LedgerStore()
     @Published private(set) var state = LedgerState()
     @Published private(set) var isAvailable = true
     @Published var error: String?
@@ -52,7 +53,7 @@ final class LedgerStore: ObservableObject {
             }
             guard entry.amount > 0, entry.amount <= LedgerMoney.maximum,
                   !entry.isPlanned || (entry.kind == .expense && !entry.isLoan),
-                  LedgerDate.date(entry.day) != nil, entry.note.count <= 300,
+                  LedgerDate.date(entry.day) != nil, (entry.fromVoice == true || entry.note.count <= 300),
                   state.categories.contains(where: { $0.id == entry.categoryID && $0.kind == entry.kind }) else { throw LedgerError.unavailable }
         }
         for (kind, id) in [(LedgerKind.expense, state.defaultExpenseCategoryID), (.income, state.defaultIncomeCategoryID)] {
@@ -102,6 +103,72 @@ final class LedgerStore: ObservableObject {
         repaid = nextRepaid
         payCycles = Self.cycles(in: next.entries)
         state = next
+    }
+
+    var voiceDrafts: [LedgerVoiceDraft] { state.voiceDrafts ?? [] }
+
+    func voiceFile(_ id: UUID) -> URL {
+        file.deletingLastPathComponent().appendingPathComponent("Voice", isDirectory: true)
+            .appendingPathComponent(id.uuidString + ".m4a")
+    }
+
+    func registerRecording(_ id: UUID, mode: LedgerVoiceMode = .automatic) throws {
+        guard isAvailable, FileManager.default.fileExists(atPath: voiceFile(id).path),
+              !state.entries.contains(where: { $0.id == id }),
+              !voiceDrafts.contains(where: { $0.id == id }) else { throw LedgerError.unavailable }
+        var next = state
+        let now = clock()
+        next.voiceDrafts = [.init(id: id, createdAt: now, day: LedgerDate.key(now), captureMode: mode)] + voiceDrafts
+        try commit(next)
+    }
+
+    func updateVoiceDraft(_ id: UUID, change: (inout LedgerVoiceDraft) -> Void) throws {
+        guard isAvailable, var drafts = state.voiceDrafts,
+              let index = drafts.firstIndex(where: { $0.id == id }) else { throw LedgerError.missingEntry }
+        change(&drafts[index])
+        var next = state
+        next.voiceDrafts = drafts
+        try commit(next)
+    }
+
+    private func voiceEntry(for draft: LedgerVoiceDraft) throws -> LedgerEntry {
+        let fields = draft.fields
+        let amount = try LedgerMoney.parse(fields.amount)
+        guard let category = category(fields.categoryID), !category.isArchived,
+              !category.isLoan, category.kind == fields.kind else { throw LedgerError.invalidCategory }
+        guard LedgerDate.date(fields.day) != nil else { throw LedgerError.invalidDate }
+        return LedgerEntry(id: draft.id, kind: fields.kind, amount: amount, categoryID: category.id,
+                           note: fields.note, day: fields.day, createdAt: clock(), fromVoice: true)
+    }
+
+    func canConfirmVoiceDraft(_ draft: LedgerVoiceDraft) -> Bool {
+        guard isAvailable, voiceDrafts.contains(where: { $0.id == draft.id }),
+              !state.entries.contains(where: { $0.id == draft.id }) else { return false }
+        return (try? voiceEntry(for: draft)) != nil
+    }
+
+    func confirmVoiceDrafts(_ ids: Set<UUID>) throws {
+        guard isAvailable else { throw LedgerError.unavailable }
+        guard !ids.isEmpty else { throw LedgerError.missingEntry }
+        // Drafts are stored newest first, ledger entries in recording order.
+        let selected = voiceDrafts.reversed().filter { ids.contains($0.id) }
+        guard selected.count == ids.count, Set(selected.map(\.id)) == ids,
+              !state.entries.contains(where: { ids.contains($0.id) }) else { throw LedgerError.missingEntry }
+        let entries = try selected.map(voiceEntry(for:))
+        var next = state
+        next.entries.append(contentsOf: entries)
+        next.voiceDrafts = voiceDrafts.filter { !ids.contains($0.id) }
+        try commit(next)
+        for draft in selected { try? FileManager.default.removeItem(at: voiceFile(draft.id)) }
+    }
+
+    func finishVoiceDraft(_ id: UUID, confirm: Bool) throws {
+        if confirm { return try confirmVoiceDrafts([id]) }
+        guard isAvailable, voiceDrafts.contains(where: { $0.id == id }) else { throw LedgerError.missingEntry }
+        var next = state
+        next.voiceDrafts = voiceDrafts.filter { $0.id != id }
+        try commit(next)
+        try? FileManager.default.removeItem(at: voiceFile(id))
     }
 
     private static func cycles(in entries: [LedgerEntry]) -> [LedgerPayCycle] {
@@ -385,7 +452,7 @@ final class LedgerStore: ObservableObject {
             }
         }
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard note.count <= 300 else { throw LedgerError.invalidNote }
+        guard note.count <= 300 || state.entries.contains(where: { $0.id == id && $0.fromVoice == true }) else { throw LedgerError.invalidNote }
         return note
     }
 
@@ -409,7 +476,7 @@ final class LedgerStore: ObservableObject {
                 guard let index = next.entries.firstIndex(where: { $0.id == id }) else { throw LedgerError.missingEntry }
                 let current = next.entries[index]
                 let edited = LedgerEntry(id: id, kind: kind, amount: value, categoryID: categoryID,
-                                         note: note, day: day, createdAt: current.createdAt, dueDay: dueDate.map(LedgerDate.key), loanID: loanID,
+                                         note: note, day: day, createdAt: current.createdAt, dueDay: dueDate.map(LedgerDate.key), fromVoice: current.fromVoice, loanID: loanID,
                                          salaryMonth: categoryID == LedgerCategory.salaryID ? salaryMonth ?? current.salaryMonth : nil,
                                          status: isPlanned ? .planned : nil)
                 guard current.isPlanned == isPlanned else { throw LedgerError.missingEntry }
