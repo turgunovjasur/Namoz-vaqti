@@ -360,19 +360,24 @@
     });
   }
   function entryLabel(e) { return e.note || (isLoan(e) ? loanTitle(e) : index.cats.get(e.categoryID).name); }
+  function dayTotalRow(incoming,outgoing,loan=false) {
+    if(!incoming && !outgoing)return '';
+    const title=loan?'Jami qarz':'Jami', amounts=[], labels=[title];
+    if(incoming) {
+      amounts.push(`<span class="${loan?'lg-loan-amount':'income'}">+${money(incoming)}</span>`);
+      labels.push((loan?'Olingan qarz ':'Kirim ')+cash(incoming));
+    }
+    if(outgoing) {
+      amounts.push(`<span class="${loan?'lg-loan-amount':'negative'}">−${money(outgoing)}</span>`);
+      labels.push((loan?'Berilgan qarz ':'Chiqim ')+cash(outgoing));
+    }
+    return `<div class="lg-day-total" role="group" aria-label="${esc(labels.join(', '))}"><span aria-hidden="true">${title}</span><span class="lg-day-amounts" aria-hidden="true">${amounts.join(' / ')}</span></div>`;
+  }
   function dayTotal(entries) {
-    const transactions=entries.filter(e=>!e.planned && !isLoan(e));
+    const transactions=entries.filter(e=>!e.planned);
     if(transactions.length<2)return '';
-    const {income,expense}=totals(transactions), amounts=[], labels=['Jami'];
-    if(income) {
-      amounts.push(`<span class="income">+${money(income)}</span>`);
-      labels.push('Kirim '+cash(income));
-    }
-    if(expense) {
-      amounts.push(`<span class="negative">−${money(expense)}</span>`);
-      labels.push('Chiqim '+cash(expense));
-    }
-    return `<div class="lg-day-total" role="group" aria-label="${esc(labels.join(', '))}"><span aria-hidden="true">Jami</span><span class="lg-day-amounts" aria-hidden="true">${amounts.join(' / ')}</span></div>`;
+    const {income,expense,loanIn,loanOut}=totals(transactions);
+    return dayTotalRow(income,expense)+dayTotalRow(loanIn,loanOut,true);
   }
   function groups(entries,back,limit) {
     let html='';

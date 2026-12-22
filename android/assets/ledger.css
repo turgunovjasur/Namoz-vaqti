@@ -5,9 +5,12 @@
 .lg h3{margin:5px 0 -7px;font-size:14px;color:var(--lg-muted);font-weight:550;padding-left:4px}
 .lg h3.lg-day{padding-inline:12px;font-weight:600}
 .lg-day-total{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--lg-rule);font-size:15px;font-weight:700}
+.lg-day-total:has(+.lg-day-total){padding-bottom:4px}
+.lg-day-total+.lg-day-total{border-top:0;padding-top:4px}
 .lg-day-total>span:first-child{flex:none}
 .lg-day-amounts{min-width:0;text-align:right;color:var(--lg-muted)}
 .lg-day-amounts>span{display:inline-block;max-width:100%}
+.lg-loan-amount{color:var(--lg-cost)}
 .lg .card{background:var(--card);border-radius:16px;box-shadow:none;border:0}
 .lg-card{display:grid;gap:8px;padding:16px}
 .lg p{line-height:1.35}

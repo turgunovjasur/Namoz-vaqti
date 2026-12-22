@@ -532,43 +532,57 @@ struct LedgerDayHeader: View {
 
 struct LedgerDayTotal: View {
     private let day: String
-    private let income: String?
-    private let expense: String?
+    private let totals: LedgerTotals
 
     init?(entries: [LedgerEntry]) {
-        let transactions = entries.filter { !$0.isPlanned && !$0.isLoan }
+        let transactions = entries.filter { !$0.isPlanned }
         guard transactions.count > 1 else { return nil }
         day = transactions[0].day
-        let totals = LedgerTotals(transactions)
-        income = totals.income > 0 ? LedgerMoney.signedText(totals.income) : nil
-        expense = totals.expense > 0 ? LedgerMoney.signedText(-totals.expense) : nil
+        totals = LedgerTotals(transactions)
     }
 
     var body: some View {
-        let incoming = income.map { Text($0).foregroundStyle(HisobStyle.green) }
-        let outgoing = expense.map { Text($0).foregroundStyle(HisobStyle.red) }
-        HStack(spacing: 8) {
-            Text("Jami").foregroundStyle(HisobStyle.ink)
+        VStack(spacing: 8) {
+            if totals.income > 0 || totals.expense > 0 {
+                row(incoming: totals.income, outgoing: totals.expense, isLoan: false)
+            }
+            if totals.hasLoanTransactions {
+                row(incoming: totals.loanIn, outgoing: totals.loanOut, isLoan: true)
+            }
+        }
+        .font(.subheadline.bold()).padding(.vertical, 10)
+    }
+
+    private func row(incoming: Decimal, outgoing: Decimal, isLoan: Bool) -> some View {
+        let title = isLoan ? "Jami qarz" : "Jami"
+        let income = incoming > 0 ? LedgerMoney.signedText(incoming) : nil
+        let expense = outgoing > 0 ? LedgerMoney.signedText(-outgoing) : nil
+        let plus = income.map { Text($0).foregroundStyle(isLoan ? HisobStyle.weekend : HisobStyle.green) }
+        let minus = expense.map { Text($0).foregroundStyle(isLoan ? HisobStyle.weekend : HisobStyle.red) }
+        let labels = [
+            income.map { (isLoan ? "Olingan qarz " : "Kirim ") + $0 + " so‘m" },
+            expense.map { (isLoan ? "Berilgan qarz " : "Chiqim ") + $0 + " so‘m" }
+        ]
+        return HStack(spacing: 8) {
+            Text(title).foregroundStyle(HisobStyle.ink)
             Spacer(minLength: 0)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 5) {
-                    incoming
+                    plus
                     if income != nil && expense != nil { Text("/").foregroundStyle(HisobStyle.secondaryInk) }
-                    outgoing
+                    minus
                 }
                 VStack(alignment: .trailing, spacing: 3) {
-                    incoming
-                    outgoing
+                    plus
+                    minus
                 }
             }
             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         }
-        .font(.subheadline.bold()).padding(.vertical, 10)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Jami")
-        .accessibilityValue([income.map { "Kirim \($0) so‘m" }, expense.map { "Chiqim \($0) so‘m" }]
-            .compactMap { $0 }.joined(separator: ", "))
-        .accessibilityIdentifier("hisob.dayTotal.\(day)")
+        .accessibilityLabel(title)
+        .accessibilityValue(labels.compactMap { $0 }.joined(separator: ", "))
+        .accessibilityIdentifier(isLoan ? "hisob.dayLoanTotal.\(day)" : "hisob.dayTotal.\(day)")
     }
 }
 

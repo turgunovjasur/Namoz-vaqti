@@ -678,6 +678,36 @@ final class HisobUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["hisob.total.expense"].label, "1 500 so‘m")
     }
 
+    func testDailyLoanTotalsAppearBelowOrdinaryTotals() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewHisobHistory", "-sampleDailyLoans"]
+        app.launch()
+        let elements = app.descendants(matching: .any)
+        let ordinary = elements.matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.dayTotal.'"))
+        let loans = elements.matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.dayLoanTotal.'"))
+        let total = ordinary.firstMatch
+        XCTAssertTrue(total.waitForExistence(timeout: 8))
+        XCTAssertEqual(ordinary.count, 1)
+        XCTAssertEqual(total.value as? String, "Kirim +1 000 000 so‘m, Chiqim −30 000 so‘m")
+        XCTAssertEqual(loans.count, 2)
+        let loan = loans.element(boundBy: 0)
+        XCTAssertEqual(loan.label, "Jami qarz")
+        XCTAssertTrue(loan.identifier.hasSuffix("-10"))
+        XCTAssertEqual(loan.value as? String, "Berilgan qarz −2 000 000 so‘m")
+        XCTAssertGreaterThanOrEqual(loan.frame.minY, total.frame.maxY)
+        let nextDay = loans.element(boundBy: 1)
+        XCTAssertTrue(nextDay.identifier.hasSuffix("-09"))
+        XCTAssertEqual(nextDay.value as? String, "Olingan qarz +200 000 so‘m, Berilgan qarz −80 000 so‘m")
+        capture(app, "Hisob-kunlik-qarz")
+        app.buttons["hisob.search"].tap()
+        let search = app.textFields["hisob.searchField"]
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        search.typeText("Tush\n")
+        XCTAssertEqual(loans.count, 0)
+        XCTAssertEqual(total.value as? String, "Kirim +1 000 000 so‘m, Chiqim −30 000 so‘m")
+    }
+
     func testHistorySearchTotalsFollowAllMatchingDays() {
         continueAfterFailure = false
         let app = XCUIApplication()
