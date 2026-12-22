@@ -91,7 +91,10 @@
     }
     await catalogTask;
   }
-  const selectedRegion = () => regions.find(r => r.id === App.get('namoz.region', 'Toshkent')) || regions[0];
+  function selectedRegion() {
+    const id = App.get('namoz.region', 'Toshkent');
+    return regions.find(r => r.id === id) || regions[0];
+  }
   const prefsKey = 'namoz.prayerPreferences';
   const defaultPref = {offset: 0, reminder: 0, signal: 'off'};
   const prefs = () => App.get(prefsKey, {});
@@ -214,11 +217,11 @@
   let prayerScreen = '', prayerRun = 0, prayerTimer = 0, coverage = [];
   const signals = [['off','O‘chiq'],['silent','Ovozsiz xabar'],['chime','Qisqa ovoz'],['alarm','Uyg‘otuvchi signal']];
   const iconPaths = [
-    'M3 15h18M5 19h14M7 12a5 5 0 0 1 10 0M12 2v3M3 7l2 1M21 7l-2 1',
-    'M2 17h20M4 21h16M6 14a6 6 0 0 1 12 0M12 8V2m-3 3 3-3 3 3',
+    'M2 15h20M4 18.5h16M2 22h20M7 15a5 5 0 1 1 10 0M12 2v3M4.6 5l2 2M19.4 5l-2 2M1.8 11h2.5M19.7 11h2.5',
+    'M1 20h22M7 16a5 5 0 0 1 10 0ZM12 8V1.5m-3 3 3-3 3 3M3.3 8l2.2 2M20.7 8l-2.2 2M1.5 15h2.7M19.8 15h2.7',
     'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2',
     'M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM12 3v2m0 14v2M3 12h2m14 0h2M6 6l1 1m10 10 1 1M6 18l1-1M17 7l1-1',
-    'M2 17h20M4 21h16M6 14a6 6 0 0 1 12 0M12 2v6m-3-3 3 3 3-3',
+    'M1 20h22M7 16a5 5 0 0 1 10 0ZM12 1.5V8m-3-3 3 3 3-3M3.3 8l2.2 2M20.7 8l-2.2 2M1.5 15h2.7M19.8 15h2.7',
     'M19.5 15.5A8 8 0 0 1 8.5 4.5a8.5 8.5 0 1 0 11 11ZM17 2v4m-2-2h4M21 7v2m-1-1h2'
   ];
   const lineIcon = path => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
@@ -448,15 +451,17 @@
 
   const reminderKey = 'eslatmalar.personal.v1';
   function reminderState() {
-    return App.get(reminderKey, {items: [], notificationsEnabled: true, soundEnabled: true});
+    const state = App.get(reminderKey, {items: [], notificationsEnabled: true, soundEnabled: true});
+    state.lists ??= [];
+    return state;
   }
   const clone = value => JSON.parse(JSON.stringify(value));
-  function newReminder() {
-    const day = today(), now = Date.now();
+  function newReminder(day = today()) {
+    const now = Date.now();
     const bytes = new Uint8Array(16);
     crypto.getRandomValues(bytes);
     return {id: Array.from(bytes, b => b.toString(16).padStart(2,'0')).join(''), title: '', note: '',
-      day, time: timeString(Math.min(now + 60 * minute, midnight(plusDays(day,1)) - minute)),
+      day, time: timeString(Math.min(now + 60 * minute, midnight(plusDays(today(),1)) - minute)),
       kind: 'fixed', prayer: 'Shom', offset: 20, rule: 'once', weekdays: [weekday(day)], dates: [day]};
   }
   function occurs(item, day) {
@@ -505,7 +510,7 @@
   }
   function dayBrowserTitle(day) {
     const name = weekdayNames[weekday(day)];
-    return name.charAt(0).toUpperCase() + name.slice(1) + ', ' + dateLabel(day,day.slice(0,4) !== today().slice(0,4));
+    return day === today() ? 'Bugun, ' + dateLabel(day,false) : name.charAt(0).toUpperCase() + name.slice(1) + ', ' + dateLabel(day);
   }
   function reminderDue(item, day, region, all) {
     if (item.kind === 'fixed') return midnight(day) + inMinutes(item.time) * minute;
@@ -514,8 +519,8 @@
   }
   function eventFor(item, day, at) { return {id: item.id + '.' + day, item, day, at}; }
   const chronological = (a,b) => a.at - b.at || a.id.localeCompare(b.id);
-  function daySchedule(state, day) {
-    const events = [], unresolved = [], region = selectedRegion(), all = prefs();
+  function daySchedule(state, day, region, all) {
+    const events = [], unresolved = [];
     for (const item of state.items) {
       let waiting = false;
       for (let shift = -1; shift <= 1; shift++) {
@@ -611,81 +616,91 @@
     try { App.set(reminderKey,next); return true; }
     catch (_) { App.toast('Eslatmalarni telefonga saqlab bo‘lmadi.'); return false; }
   }
+  let listsVisible = false, calendarMonth = '';
+  const progress = list => list.products.filter(p => p.isChecked).length + '/' + list.products.length + ' olindi';
+  function listCard(list, subtitle = progress(list)) {
+    return '<button class="card rem-link" data-list="' + esc(list.id) + '">' + icon('checklist') +
+      '<span class="pr-info"><b>' + esc(list.name) + '</b><span>' + esc(subtitle) + '</span></span>' + icon('chevron',13) + '</button>';
+  }
+  function bindLists(back) {
+    document.querySelectorAll('[data-list]').forEach(el => el.onclick = () => showChecklist(el.dataset.list,back));
+  }
   function renderReminders() {
     const top = reminderHomeVisible() ? byId('main').scrollTop : 0;
     reminderScreen = 'list';
-    const state = reminderState(), now = Date.now(), day = browsing || dayKey(now);
-    const {events, unresolved} = daySchedule(state,day);
-    const waiting = unresolved.length;
-    let html = '<div id="rem-list"></div>';
-    if (browsing) {
-      html += '<div class="pr-nav"><button id="rem-prev" aria-label="Oldingi kun">' + icon('back',20) + '</button>' +
-        '<button class="pr-browse" id="rem-day" aria-label="Sana tanlash"><strong>' + esc(dayBrowserTitle(day)) + icon('down',13) +
-        '</strong><small>' + events.length + ' ta eslatma' + (waiting ? ' · ' + waiting + ' ta jadval kutmoqda' : '') +
-        '</small></button><button id="rem-next" aria-label="Keyingi kun">' + icon('chevron',20) + '</button></div>';
+    const state = reminderState(), day = browsing || today();
+    const region = selectedRegion(), all = prefs();
+    const status = (symbol,text) => '<p class="rem-message">' + icon(symbol,16) + esc(text) + '</p>';
+    let html = segmented('rem-list',[['calendar','Kalendar'],['lists','Ro‘yxatlar']],listsVisible ? 'lists' : 'calendar');
+    if (listsVisible) {
+      html += state.lists.length ? state.lists.map(list => listCard(list)).join('') : status('checklist','Hozircha ro‘yxatlar yo‘q');
     } else {
-      html += '<div class="pr-heading pr-today"><span>Bugun, ' + dateLabel(day,false) + '</span>' +
-        '<button id="rem-browse">Barchasi ' + icon('chevron',12) + '</button></div>';
-    }
-    if (state.items.length && state.notificationsEnabled && !permission().notifications) {
-      html += '<div class="card pr-message">Xabar olish uchun bildirishnomalarga ruxsat bering.' + action('rem-perm','Bildirishnoma sozlamalari') + '</div>';
-    }
-    if (missingPrayer && state.items.some(item => item.kind === 'prayer')) {
-      html += '<div class="card pr-message">Ayrim sanalar uchun namoz jadvali yuklanmagan.' + action('rem-retry','Qayta urinish') + '</div>';
-    }
-    function rows(list, countdown) {
-      return '<div class="' + (browsing ? 'pr-events pr-events-browse' : 'pr-events') + '">' + list.map((e,i) => {
-        const elapsed = e.at <= now, item = e.item;
-        const text = remaining(e.at,now).replace(/(daqiqa|soat) qoldi$/, '$1dan so‘ng');
-        return '<button class="pr-event ' + (elapsed ? 'is-past' : 'is-upcoming') + '" data-rem-id="' + esc(e.id) + '">' +
-          '<b class="pr-time">' + timeString(e.at) + '</b><span class="pr-rule" aria-hidden="true"></span>' +
-          '<span class="pr-info"><b>' + esc(item.title) + '</b><span>' + esc(whenLabel(item)) + '</span><small>' + esc(scheduleNote(item)) + '</small>' +
-          (item.kind === 'prayer' ? '<small>' + esc(timingLabel(item)) + '</small>' : '') +
-          (countdown && !i ? '<small class="pr-accent">' + (e.at-now < minute ? 'Bir daqiqadan kam qoldi' : text) + '</small>' : '') +
-          '</span></button>';
+      const {events, unresolved} = daySchedule(state,day,region,all);
+      html += '<div id="rem-month" class="card pr-calendar"></div><h3>' + dayBrowserTitle(day) + '</h3>';
+      if (!events.length && !unresolved.length) html += status('bell','Bu kun uchun eslatmalar yo‘q');
+      if (events.length) html += '<div class="card pr-list">' + events.map(e => {
+        const list = state.lists.find(l => l.id === e.item.id);
+        const description = '<span>' + esc(list ? progress(list) : whenLabel(e.item)) + '</span>' +
+          (list ? '' : '<small>' + esc(scheduleNote(e.item)) + '</small>');
+        return '<button class="pr-item rem-event" data-rem-id="' + esc(e.id) + '"><b class="pr-time">' + timeString(e.at) +
+          '</b><span class="pr-rule"></span><span class="pr-info"><b>' + esc(e.item.title) + '</b>' + description +
+          '</span>' + icon('chevron',13) + '</button>';
       }).join('') + '</div>';
+      if (unresolved.length) html += '<h3>Namoz jadvali kutilmoqda</h3><div class="card pr-list">' +
+        unresolved.map(item => '<button class="pr-item pr-action" data-rem-edit="' + esc(item.id) + '">' + esc(item.title) + '</button>').join('') + '</div>';
+      if (state.items.length && state.notificationsEnabled && !permission().notifications) {
+        html += '<div class="card pr-message">Xabar olish uchun bildirishnomalarga ruxsat bering.' + action('rem-perm','Bildirishnoma sozlamalari') + '</div>';
+      }
+      if (missingPrayer && state.items.some(item => item.kind === 'prayer')) {
+        html += '<div class="card pr-message">Ayrim sanalar uchun namoz jadvali yuklanmagan.' + action('rem-retry','Qayta urinish') + '</div>';
+      }
     }
-    if (!events.length && !waiting) html += '<div class="card pr-empty"><span aria-hidden="true">' +
-      lineIcon('M4 17c2-2 2-4 2-7a6 6 0 1 1 12 0c0 3 0 5 2 7H4ZM9 20a3 3 0 0 0 6 0') + '</span><strong>' +
-      (browsing ? 'Bu kun' : 'Bugun') + ' uchun eslatmalar yo‘q</strong></div>';
-    if (events.length && browsing) html += rows(events,false);
-    if (events.length && !browsing) {
-      const future = events.filter(e => e.at > now), past = events.filter(e => e.at <= now).reverse();
-      if (future.length) html += '<h2>Oldinda</h2>' + rows(future,true);
-      html += '<div class="pr-divider">Hozir ' + timeString(now) + '</div>';
-      if (past.length) html += '<h2>O‘tgan</h2>' + rows(past,false);
+    html += '<button id="rem-add" class="primary pr-add">' + icon('plus',17) + (listsVisible ? 'Ro‘yxat yaratish' : 'Eslatma qo‘shish') + '</button>';
+    page('Eslatmalar',html,undefined,{actions:[
+      {icon:'search',label:'Qidiruv',run:() => searchReminders()},
+      {icon:'sliders',label:'Eslatma sozlamalari',run:reminderSettings}
+    ]});
+    byId('rem-list').onclick = e => {
+      const segment = e.target.closest('button');
+      if (!segment || segment.getAttribute('aria-pressed') === 'true') return;
+      listsVisible = segment.dataset.value === 'lists';
+      byId('main').scrollTop = 0;
+      renderReminders();
+    };
+    if (!listsVisible) {
+      calendarView(byId('rem-month'),day,key => {
+        const schedule = daySchedule(state,key,region,all);
+        return schedule.events.length || schedule.unresolved.length;
+      },key => {
+        browsing = key === today() ? '' : key;
+        calendarMonth = '';
+        renderReminders(); syncReminders();
+      },true);
     }
-    if (waiting) html += '<h2>Namoz jadvali kutilmoqda</h2><div class="card pr-list">' +
-      unresolved.map(item => '<button class="pr-item" data-rem-edit="' + esc(item.id) + '"><span class="pr-info"><b>' + esc(item.title) +
-        '</b><small>' + esc(timingLabel(item)) + '</small></span><span>›</span></button>').join('') + '</div>';
-    html += '<button id="rem-add" class="primary pr-add">' + icon('plus',17) + 'Eslatma qo‘shish</button>';
-    page('Eslatmalar',html,browsing ? (() => { browsing = ''; renderReminders(); syncReminders(); }) : undefined,
-      browsing ? {kind:'push',tabs:true} : {kind:'root',actions:[{icon:'sliders',label:'Eslatma sozlamalari',run:reminderSettings}]});
-    if (top) byId('main').scrollTop = top;
-    on('rem-browse','click',() => browseDay(today()));
-    on('rem-day','click',() => dayPicker(day,browseDay));
-    if (browsing) {
-      const prev = byId('rem-prev'), next = byId('rem-next');
-      prev.disabled = browsing <= minDay; next.disabled = browsing >= maxDay;
-      prev.setAttribute('aria-label','Oldingi kun'); next.setAttribute('aria-label','Keyingi kun');
-      prev.onclick = () => browseDay(plusDays(day,-1)); next.onclick = () => browseDay(plusDays(day,1));
-    }
+    bindLists(renderReminders);
     on('rem-perm','click',reminderSettings);
     on('rem-retry','click',() => syncReminders(true));
-    on('rem-add','click',() => editReminder(null,renderReminders)); App.dock('#rem-add');
+    on('rem-add','click',() => editReminder(null,renderReminders,listsVisible ? {name:'',products:[]} : null));
+    App.dock('#rem-add');
+    if (top) byId('main').scrollTop = top;
     document.querySelectorAll('[data-rem-id]').forEach(el => el.onclick = () => reminderDetail(el.dataset.remId));
-    document.querySelectorAll('[data-rem-edit]').forEach(el => el.onclick = () => editReminder(el.dataset.remEdit,renderReminders));
-  }
-  function browseDay(day) {
-    if (!allowedDay(day)) return;
-    browsing = day; renderReminders(); syncReminders();
+    document.querySelectorAll('[data-rem-edit]').forEach(el => el.onclick = () => {
+      const id = el.dataset.remEdit;
+      if (state.lists.some(l => l.id === id)) showChecklist(id,renderReminders);
+      else editReminder(id,renderReminders);
+    });
   }
   function showReminders() {
-    browsing = ''; renderReminders(); syncReminders(); clearInterval(reminderTimer);
+    browsing = ''; calendarMonth = ''; listsVisible = false;
+    renderReminders(); syncReminders(); clearInterval(reminderTimer);
     let lastMinute = Math.floor(Date.now() / minute), lastDay = today();
     reminderTimer = setInterval(() => {
       if (!reminderHomeVisible()) return;
-      if (lastDay !== today()) { lastDay = today(); syncReminders(); }
+      if (lastDay !== today()) {
+        lastDay = today();
+        if (!browsing) calendarMonth = '';
+        syncReminders();
+      }
       const tick = Math.floor(Date.now() / minute);
       if (tick !== lastMinute) { lastMinute = tick; renderReminders(); }
     },3000);
@@ -721,6 +736,7 @@
   function reminderDetail(id) {
     const e = findOccurrence(id);
     if (!e) { renderReminders(); return; }
+    if (reminderState().lists.some(l => l.id === e.item.id)) { showChecklist(e.item.id,renderReminders); return; }
     reminderScreen = 'detail';
     page('Eslatma','<div class="card pr-detail"><h2>' + esc(e.item.title) + '</h2>' +
       (e.item.note ? '<p class="pr-note">' + esc(e.item.note) + '</p>' : '') + '</div><h3 class="pr-group-title">Jadval</h3><div class="card pr-list">' +
@@ -746,45 +762,157 @@
       if (btn) { const choice = choices[Number(btn.dataset.choice)]; dlg.close(); if (choice.run) choice.run(); }
     };
   }
-  function confirmDelete(item) {
-    confirmation('Eslatma o‘chirilsinmi?', 'Eslatma va uning kelgusi takrorlanishlari o‘chadi.', [
+  function searchReminders(query = '') {
+    reminderScreen = 'search';
+    const state = reminderState();
+    page('Qidiruv','<label class="pr-search">' + icon('search') +
+      '<input id="rem-search" type="search" placeholder="Eslatma, ro‘yxat yoki mahsulot" value="' + esc(query) +
+      '"></label><div id="rem-results" class="pr-view"></div>',renderReminders,{kind:'push',tabs:true});
+    const input = byId('rem-search'), results = byId('rem-results');
+    const back = () => searchReminders(input.value);
+    const fold = text => text.toLowerCase().replace(/[‘’ʻʼ`']/g,"'");
+    function filter() {
+      const term = fold(input.value.trim());
+      if (!term) { results.replaceChildren(); return; }
+      const matches = text => fold(text || '').includes(term);
+      const lists = state.lists.map(list => {
+        const match = list.products.find(p => matches(p.name));
+        if (!match && !matches(list.name)) return '';
+        return listCard(list,match ? match.name + (match.isChecked ? ' · olindi' : ' · olinmagan') : progress(list));
+      }).join('');
+      const reminders = state.items.filter(item => !state.lists.some(l => l.id === item.id) &&
+        (matches(item.title) || matches(item.note))).map(item =>
+        '<button class="card rem-link" data-edit="' + esc(item.id) + '"><span class="pr-info"><b>' + esc(item.title) +
+        '</b><span>' + esc(whenLabel(item) + ' · ' + timingLabel(item)) + '</span></span></button>').join('');
+      results.innerHTML = (lists ? '<h3>Ro‘yxatlar</h3>' + lists : '') +
+        (reminders ? '<h3>Eslatmalar</h3>' + reminders : '') || '<p class="muted">Hech narsa topilmadi</p>';
+      bindLists(back);
+      results.querySelectorAll('[data-edit]').forEach(el => el.onclick = () => editReminder(el.dataset.edit,back));
+    }
+    input.oninput = filter;
+    filter();
+    if (!query) input.focus();
+  }
+  function showChecklist(id,back) {
+    const state = reminderState(), list = state.lists.find(l => l.id === id);
+    if (!list) { back(); return; }
+    reminderScreen = 'checklist';
+    const reminder = state.items.find(i => i.id === id);
+    const rows = list.products.map((p,i) =>
+      '<button class="pr-item rem-product" data-product="' + i + '" aria-pressed="' + p.isChecked + '">' +
+      icon(p.isChecked ? 'verify' : 'circle',22) + '<span>' + esc(p.name) + '</span></button>').join('');
+    page(list.name,'<p class="pr-foot pr-margins" id="rem-progress">' + progress(list) + '</p><div class="card pr-list">' +
+      (rows || '<p class="pr-pair muted">Hozircha mahsulotlar yo‘q</p>') + '</div>' +
+      '<div class="card pr-list"><button class="pr-item pr-field-row" id="rem-alarm">' + icon('bell') + 'Eslatma<strong>' +
+      (reminder ? esc(whenLabel(reminder) + ' · ' + timingLabel(reminder)) : 'O‘chiq') + '</strong>' + icon('chevron',13) +
+      '</button></div><button id="rem-edit" class="primary pr-add">' + icon('pencil',18) + 'Ro‘yxatni tahrirlash</button>',
+      back,{kind:'push',tabs:true});
+    document.querySelectorAll('[data-product]').forEach(el => el.onclick = () => {
+      const next = reminderState(), current = next.lists.find(l => l.id === id);
+      const product = current.products[Number(el.dataset.product)];
+      product.isChecked = !product.isChecked;
+      if (!writeState(next)) return;
+      el.setAttribute('aria-pressed',String(product.isChecked));
+      el.querySelector('svg').outerHTML = icon(product.isChecked ? 'verify' : 'circle',22);
+      byId('rem-progress').textContent = progress(current);
+    });
+    function edit() { editReminder(id,() => showChecklist(id,back),reminderState().lists.find(l => l.id === id)); }
+    on('rem-alarm','click',edit); on('rem-edit','click',edit); App.dock('#rem-edit');
+  }
+  function confirmDelete(item, isList = false) {
+    confirmation(isList ? 'Ro‘yxat o‘chirilsinmi?' : 'Eslatma o‘chirilsinmi?',
+      isList ? 'Ro‘yxat, bandlari va unga bog‘langan eslatma o‘chadi.' : 'Eslatma va uning kelgusi takrorlanishlari o‘chadi.', [
       {label:'Bekor qilish'}, {label:'O‘chirish',danger:true,run:() => {
         const next = reminderState(); next.items = next.items.filter(i => i.id !== item.id);
+        if (isList) next.lists = next.lists.filter(l => l.id !== item.id);
         if (writeState(next)) { renderReminders(); syncReminders(); }
       }}
     ]);
   }
-  function editReminder(id,back) {
+  function editReminder(id,back,list = null) {
     const old = reminderState().items.find(i => i.id === id);
-    const draft = old ? clone(old) : newReminder();
-    let focusTitle = !old;
+    const draft = old ? clone(old) : newReminder(!list && browsing ? browsing : today());
+    const products = list ? clone(list.products) : [];
+    let focusTitle = !id, scheduled = !list || !!old;
+    if (list) {
+      draft.title = list.name;
+      if (id) draft.id = id;
+      if (!products.length) products.push({name:'',isChecked:false});
+    }
+    function editProducts() {
+      const box = byId('rem-products');
+      function draw(focus) {
+        box.innerHTML = products.map((p,i) => '<div class="pr-pair"><input aria-label="Mahsulot nomi" placeholder="Mahsulot nomi" ' +
+          'maxlength="120" enterkeyhint="next" value="' + esc(p.name) + '"><button aria-label="Mahsulotni olib tashlash" class="pr-remove" data-remove="' +
+          i + '">' + icon('minusCircle') + '</button></div>').join('') +
+          '<button class="pr-item pr-action" id="rem-product-add">' + icon('plus') + 'Mahsulot qo‘shish</button>';
+        const fields = box.querySelectorAll('input');
+        fields.forEach((field,i) => {
+          field.oninput = () => { products[i].name = field.value; };
+          field.onkeydown = e => {
+            if (e.key !== 'Enter' || e.isComposing) return;
+            e.preventDefault();
+            if (fields[i+1]) fields[i+1].focus(); else append();
+          };
+        });
+        function append() {
+          const empty = products.findIndex(p => !p.name.trim());
+          if (empty >= 0) { fields[empty].focus(); return; }
+          products.push({name:'',isChecked:false}); draw(products.length-1);
+        }
+        box.querySelectorAll('[data-remove]').forEach(el => el.onclick = () => {
+          products.splice(Number(el.dataset.remove),1); draw();
+        });
+        byId('rem-product-add').onclick = append;
+        if (focus != null) fields[focus]?.focus();
+      }
+      draw();
+    }
     function editor() {
       reminderScreen = 'editor';
-      function chrome() { return {kind:'sheet',actions:[saveAction('Saqlash',submit,!draft.title.trim())]}; }
-      page(old ? 'Tahrirlash' : 'Yangi eslatma','<div class="card pr-list pr-inputs">' +
-        '<input id="rem-title" aria-label="Eslatma nomi" placeholder="Eslatma nomi" maxlength="120" required value="' + esc(draft.title) + '">' +
-        '<textarea id="rem-note" aria-label="Izoh (ixtiyoriy)" placeholder="Izoh (ixtiyoriy)" maxlength="1000" rows="1">' + esc(draft.note) + '</textarea></div>' +
-        '<h3 class="pr-group-title">Jadval</h3><div class="card pr-list"><button class="pr-item pr-field-row" id="rem-when">' +
+      const placeholder = list ? 'Ro‘yxat nomi' : 'Eslatma nomi';
+      function chrome() { return {kind:'sheet',actions:[saveAction(list && !id ? 'Yaratish' : 'Saqlash',submit,!draft.title.trim())]}; }
+      page(id ? 'Tahrirlash' : list ? 'Yangi ro‘yxat' : 'Yangi eslatma','<div class="card pr-list pr-inputs">' +
+        '<input id="rem-title" aria-label="' + placeholder + '" placeholder="' + placeholder + '" maxlength="120" required value="' + esc(draft.title) + '">' +
+        (list ? '</div><h3 class="pr-group-title">Mahsulotlar</h3><div class="card pr-list" id="rem-products"></div>' +
+          '<div class="card pr-list"><label class="pr-check">' + icon('bell') + 'Eslatma<input type="checkbox" role="switch" id="rem-schedule"' +
+          (scheduled ? ' checked' : '') + '></label></div>' :
+          '<textarea id="rem-note" aria-label="Izoh (ixtiyoriy)" placeholder="Izoh (ixtiyoriy)" maxlength="1000" rows="1">' + esc(draft.note) + '</textarea></div>') +
+        '<div id="rem-plan" class="pr-view"' + (scheduled ? '' : ' hidden') + '><h3 class="pr-group-title">Jadval</h3><div class="card pr-list"><button class="pr-item pr-field-row" id="rem-when">' +
         icon('calendar') + '<span>Qachon</span><span class="pr-info pr-end"><span>' + esc(whenLabel(draft)) + '</span><small>' +
         esc(scheduleNote(draft)) + '</small></span>' + icon('chevron',13) + '</button><button class="pr-item pr-field-row" id="rem-time">' +
         icon('clock') + '<span>Vaqt</span><strong>' + esc(timingLabel(draft)) + '</strong>' + icon('chevron',13) +
-        '</button></div><p class="pr-foot pr-margins">Toshkent vaqti bilan.</p>' +
-        (old ? '<div class="card pr-list">' + action('rem-remove','Eslatmani o‘chirish','pr-item pr-danger') + '</div>' : ''),back,chrome());
+        '</button></div><p class="pr-foot pr-margins">Toshkent vaqti bilan.</p></div>' +
+        (id ? '<div class="card pr-list">' + action('rem-remove',list ? 'Ro‘yxatni o‘chirish' : 'Eslatmani o‘chirish','pr-item pr-danger') + '</div>' : ''),back,chrome());
       const name = byId('rem-title'), note = byId('rem-note');
-      function update() {
+      name.oninput = () => {
         const enabled = !!draft.title.trim();
-        draft.title = name.value; draft.note = note.value;
-        note.style.height = 'auto'; note.style.height = Math.min(120,Math.max(44,note.scrollHeight)) + 'px';
+        draft.title = name.value;
         if (enabled !== !!draft.title.trim()) App.chrome(chrome());
+      };
+      if (list) {
+        editProducts();
+        on('rem-schedule','change',e => { scheduled = e.target.checked; byId('rem-plan').hidden = !scheduled; });
+      } else {
+        note.oninput = () => {
+          draft.note = note.value;
+          note.style.height = 'auto'; note.style.height = Math.min(120,Math.max(44,note.scrollHeight)) + 'px';
+        };
+        note.oninput();
       }
-      name.oninput = note.oninput = update; update();
+      name.onkeydown = e => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          (note || document.querySelector('#rem-products input') || byId('rem-product-add')).focus();
+        }
+      };
       if (focusTitle) { focusTitle = false; name.focus({preventScroll:true}); }
       on('rem-when','click',() => pickWhen(draft,editor));
       on('rem-time','click',() => pickTime(draft,editor));
-      on('rem-remove','click',() => confirmDelete(draft));
+      on('rem-remove','click',() => confirmDelete(draft,!!list));
       function submit() {
         if (!draft.title.trim()) return;
-        const due = reminderDue(draft,draft.day,selectedRegion(),prefs());
+        const due = scheduled ? reminderDue(draft,draft.day,selectedRegion(),prefs()) : null;
         if (!old && draft.rule === 'once' && due != null && due <= Date.now()) {
           confirmation('Bu vaqt o‘tgan','Eslatma ertaga shu vaqtga saqlansinmi?',[
             {label:'Ertaga eslatish',run:() => { draft.day = plusDays(today(),1); draft.dates = [draft.day]; commit(); }},
@@ -798,18 +926,30 @@
       draft.title = draft.title.trim(); draft.note = draft.note.trim();
       const ix = next.items.findIndex(i => i.id === draft.id);
       if (old && ix < 0) { App.toast('Bu eslatma endi mavjud emas.'); renderReminders(); return; }
-      if (ix < 0) next.items.push(draft); else next.items[ix] = draft;
+      if (list) {
+        const saved = {id:draft.id,name:draft.title,products:products.map(p => ({...p,name:p.name.trim()})).filter(p => p.name)};
+        if (id) next.lists = next.lists.map(l => l.id === id ? saved : l);
+        else next.lists.unshift(saved);
+      }
+      if (!scheduled) {
+        if (ix >= 0) next.items.splice(ix,1);
+      } else if (ix < 0) next.items.push(draft);
+      else next.items[ix] = draft;
       if (writeState(next)) {
-        if (next.notificationsEnabled && !permission().notifications) requestNotifications();
-        renderReminders(); syncReminders(); App.toast('Eslatma saqlandi.');
+        if (scheduled && next.notificationsEnabled && !permission().notifications) requestNotifications();
+        if (list && !id) showChecklist(draft.id,renderReminders);
+        else if (list) back();
+        else renderReminders();
+        syncReminders();
       }
     }
     editor();
   }
-  function calendarView(box, initial, marked, select) {
-    let month = initial.slice(0,7) + '-01';
+  function calendarView(box, initial, marked, select, inline = false) {
+    let month = (inline && calendarMonth) || initial.slice(0,7) + '-01';
     function shift(n) { return dayKey(Date.UTC(Number(month.slice(0,4)), Number(month.slice(5,7)) - 1 + n,1)); }
     function draw() {
+      if (inline) calendarMonth = month;
       const first = (weekday(month) + 6) % 7;
       const following = shift(1), n = Math.round((midnight(following) - midnight(month)) / dayMs);
       const monthName = months[Number(month.slice(5,7)) - 1];
@@ -819,9 +959,10 @@
         '<button aria-label="Keyingi oy" data-month="1">' + icon('chevron',19) + '</button></div><div class="pr-cal-days">' +
         weekdays.map(v => '<small>' + esc(v[1]) + '</small>').join('') + '<span></span>'.repeat(first) +
         Array.from({length:n},(_,i) => {
-          const key = plusDays(month,i);
+          const key = plusDays(month,i), hasMark = !!marked(key);
           return '<button data-day="' + key + '" class="' + (key === initial && select ? 'pr-cal-active ' : '') +
-            (marked(key) ? 'pr-cal-marked' : '') + '" aria-label="' + dateLabel(key) + '" aria-pressed="' + (marked(key) || key === initial) +
+            (hasMark ? 'pr-cal-marked' : '') + '" aria-label="' + dateLabel(key) + (inline && hasMark ? ', Eslatma bor' : '') +
+            '" aria-pressed="' + (key === initial || (!inline && hasMark)) +
             '"' + (!select ? ' tabindex="-1"' : '') + '>' + (i+1) + '</button>';
         }).join('') + '</div>';
       box.querySelectorAll('[data-month]').forEach(el => {

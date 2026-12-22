@@ -524,7 +524,7 @@
       <div class="rd-calendar">${['Du','Se','Ch','Pa','Ju','Sh','Ya'].map(s=>`<small>${s}</small>`).join('')}${cells.join('')}</div>
       <small>${Object.keys(stats).length} kun o‘qildi · ${Object.values(stats).flat().length} sahifa</small>`,'rd-activity');
     const summary=card(`<div class="rd-between"><span>O‘qilgan sahifalar</span><b>${count} / 604</b></div><progress value="${count}" max="604"></progress><small>Taxminiy tugash · ${esc(dateLabel(epochDate(till)+12*hour))}</small>`,'rd-progress');
-    const behind=card(`${glyph('warning',19)}<span>Rejadan ortda qolish</span><b>${Math.ceil(deficit/plan.pace)} kun</b><b>${deficit} sahifa</b>`,'rd-deficit');
+    const behind=card(`<span>${glyph('warning',19)} Rejadan ortda qolish</span><span><b>${Math.ceil(deficit/plan.pace)} kun</b><b>${deficit} sahifa</b></span>`,'rd-deficit');
     const root=page('qori','vird','Xatm rejasi',panel+(deficit?behind:'')+(remaining?summary:'')+calendar+
       (bounds?button('read',due?(todayCount?'Davom etish':'O‘qishni boshlash'):'O‘qishni davom ettirish','','primary rd-docked'):''),qMain,{
       settings:()=>vSettings('edit'),read:()=>reader({p:bounds[0],end:bounds[1],planId:plan.id},vDashboard),
@@ -895,7 +895,7 @@
         mainCard=card(glyph('books',42)+'<h3>Nasihat manbasini tanlang</h3><p>'+(books.length?'Yuklab olingan kitoblardan birini nasihat uchun belgilang.':'Nasihat olish uchun avval manbalardan kitob yuklab oling.')+'</p>'+
           button(books.length?'settings':'catalog',books.length?'Manbani tanlash':'Manbalarni ochish','','primary'),'rd-choose');
       }
-      const history=`<button data-act="history" class="card rd-history">${glyph('clock',20)}<b>O‘qilgan nasihatlar</b><span>${state.items.filter(it=>it.read).length}</span>${glyph('chevron',13)}</button>`;
+      const history=`<button data-act="history" class="card rd-history">${glyph('history',20)}<b>O‘qilgan nasihatlar</b><span>${state.items.filter(it=>it.read).length}</span>${glyph('chevron',13)}</button>`;
       page('nasihat','nHome','Nasihat',mainCard+history+(latest?adviceCard(ctx,latest):'')+(state.prefs.alerts && App.permissions && !App.permissions().notifications?labeled('settings','Nasihat bildirishnomalariga ruxsat bering.','bell','','rd-permission'):''),undefined,{
         settings:()=>nSettings(nMain),catalog:()=>nCatalog(nMain),saved:()=>nList('saved'),history:()=>nList('history'),unread:()=>nList('unread'),
         ...(latest?cardActions(ctx,latest,nMain):{})

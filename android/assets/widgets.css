@@ -45,16 +45,12 @@
 #wg{display:grid;align-content:start;gap:12px;min-width:0}
 #wg .card{padding:0 16px;box-shadow:none;border:0;border-radius:16px;background:var(--card)}
 #wg-preview{justify-self:center;gap:8px;font-family:inherit}
-.wg-section-label,.wg-footnote{font-size:13px;font-weight:450;color:var(--muted);margin:4px 12px -6px}
+.wg-section-label,.wg-footnote{font-size:13px;font-weight:450;color:var(--muted);margin:4px 16px -6px}
 .wg-footnote{margin:-6px 12px 4px;line-height:1.35}
 .wg-chips{min-height:44px;margin:0;padding:5px 0;align-items:center;gap:4px}
 .wg-choices>*+*{border-top:1px solid var(--line)}
 .wg-chips button{font-size:15px;min-height:0;line-height:20px;padding:5px 9px;border-radius:999px;font-weight:600}
 .wg-toggle,.wg-theme{min-height:44px;font-size:17px}
-.wg-toggle>input[type=checkbox]{appearance:none;display:inline-block;width:49px;min-width:49px;height:29px;min-height:29px;border:0;margin:0;padding:0;border-radius:99px;background:color-mix(in srgb,var(--ink) 22%,transparent);position:relative}
-.wg-toggle input:before{content:'';position:absolute;left:2px;top:2px;width:25px;height:25px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003}
-.wg-toggle input:checked{background:var(--btn)}
-.wg-toggle input:checked:before{left:22px}
 .wg-theme select{min-width:0;appearance:auto;padding:3px 4px;color:var(--muted);background:transparent;border:0;text-align:right}
 .wg-heading b,.wg-heading small,.wg-location{display:flex;align-items:center;gap:5px}
 .wg-widget{width:100%;max-width:560px;padding:16px}

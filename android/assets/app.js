@@ -42,6 +42,7 @@ const App = (() => {
   function barButton(element, item) {
     element.type = 'button';
     element.className = 'bar-button' + (item.text ? ' bar-text' : '');
+    element.dataset.icon = item.icon || '';
     element.setAttribute('aria-label', item.label || item.text || '');
     element.disabled = !!item.disabled;
     if (item.text) element.textContent = item.text;
@@ -55,6 +56,7 @@ const App = (() => {
     document.body.dataset.screen = kind;
     document.body.dataset.module = active || '';
     by('title').textContent = title || '';
+    by('title').classList.toggle('long-title',sheet && title?.length > 15);
     by('toolbar').hidden = kind === 'immersive';
     const gear = root && !panel && active === menu.primary && !leading;
     const showBack = !!(leading || (!root && backAction));

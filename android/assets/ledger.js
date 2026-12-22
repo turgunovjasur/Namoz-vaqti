@@ -226,22 +226,30 @@
   function button(html,fn,cls='',attrs='') { return `<button type="button" class="${cls}" ${listen('click',fn)} ${attrs}>${html}</button>`; }
   function run(fn) { try { fn(); } catch(err) { App.toast(err.message || errors.store); } }
   const paths={
+    incomeCircle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v10m-4-4 4 4 4-4',
+    expenseCircle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 17V7m-4 4 4-4 4 4',
+    wallet:'M4 6h15a2 2 0 0 1 2 2v11H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12v3M21 10h-5a2.5 2.5 0 0 0 0 5h5',
     keyboard:'M2 4h20v12H2ZM5 8h1m2 0h1m2 0h1m2 0h1m2 0h1M5 11h1m2 0h1m2 0h1m2 0h1m2 0h1M8 14h8m-8 5 4 2 4-2',
-    food:'M4 3v6a3 3 0 0 0 6 0V3M7 3v18M17 3c-3 3-4 7-3 10h4M18 3v18',transport:'M5 4c0-2 14-2 14 0v13H5ZM5 11h14M7 17v3m10-3v3M8 14h1m6 0h1',
+    transport:'M5 4c0-2 14-2 14 0v13H5ZM5 11h14M7 17v3m10-3v3M8 14h1m6 0h1',
     home:'M2 11l10-8 10 8M5 10v11h5v-6h4v6h5V10',health:'M8 6V3h8v3M3 7h18v13H3ZM12 10v7m-3.5-3.5h7',shopping:'M4 7h16l1 14H3ZM8 9V6a4 4 0 0 1 8 0v3',other:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM7.9 12h.2m3.8 0h.2m3.8 0h.2',
     salary:'M3 5h18v14H3ZM3 10h18m-15 5h5',extra:'M3 7h18v13H3ZM8 7V4h8v3M3 12c4 3 14 3 18 0',gift:'M3 10h18v4H3ZM5 14v7h14v-7M12 10v11M12 10c-7 0-9-5-5-6 2 0 4 2 5 6Zm0 0c7 0 9-5 5-6-2 0-4 2-5 6Z',
     loan:'M3 8h17l-4-4M21 16H4l4 4',tag:'M3 4v7l9 10 9-9-9-9H4ZM7 7h.2',note:'M4 20l4-1L21 6l-3-3L5 16ZM15 6l3 3',person:'M12 21a9 9 0 1 0 0-18 9 9 0 1 0 0 18ZM6 18c1-5 11-5 12 0M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 10v6m0-9h.01',
     share:'M12 15V2m-4 4 4-4 4 4M7 9H4v12h16V9h-3',down:'m6 6 11 11m0-8v8H9',up:'M6 17 17 6m-8 0h8v8',remove:'M3 6h18M9 6V3h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7',more:'M4 12h.1m7.9 0h.1m7.9 0h.1',selected:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-14 0 3 3 7-7',circle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z',sort:'m8 4 4-3 4 3m-4-3v19m-4-3 4 3 4-3',list:'M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2',star:'m12 2 3.1 6.1 6.7 1-4.9 4.8 1.2 6.7-6.1-3.2-6.1 3.2 1.2-6.7-4.9-4.8 6.7-1Z'
   };
+  const filledIcons={
+    food:'M3 2q.6-1 1.2 0v5h1.3V2q.6-1 1.2 0v5H8V2q.6-1 1.2 0l.4 6q0 2-2.1 3l.2 10a1.6 1.6 0 0 1-3.2 0l.2-10Q2.6 10 2.6 8ZM18.5 1q1.2-.3 1.2 1v19a1.6 1.6 0 0 1-3.2 0l.1-7h-2.1Q14 5 18.5 1Z',
+    pen:'M3 21l1.1-4L16 5l3 3L7 20Zm14-17 1.4-1.4a1.5 1.5 0 0 1 2.1 0l.9.9a1.5 1.5 0 0 1 0 2.1L20 7Z',
+    dateBadge:'M4 2h16a2.5 2.5 0 0 1 2.5 2.5v15A2.5 2.5 0 0 1 20 22H4a2.5 2.5 0 0 1-2.5-2.5v-15A2.5 2.5 0 0 1 4 2ZM4 7v12.5h16V7ZM10 9h1.5v1.5H10ZM14 9h1.5v1.5H14ZM6 13h1.5v1.5H6ZM10 13h1.5v1.5H10ZM14 13h1.5v1.5H14ZM6 16h1.5v1.5H6ZM10 16h1.5v1.5H10Z'
+  };
   function glyph(name,size=20) {
+    if(filledIcons[name])return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="${filledIcons[name]}"/></svg>`;
     if(!paths[name]) return App.glyph(name,size);
     return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
   }
-  const catIcon=c=>paths[c.id.split('.')[1]]?c.id.split('.')[1]:'tag';
+  const catIcon=c=>{const key=c.id.split('.')[1];return paths[key]||filledIcons[key]?key:'tag';};
   const swatches=['#755294','#35639a','#55549c','#9f542d','#16756f','#9d4965','#586c33','#336f85','#926411','#aa473a','#2d7453','#5c6082'];
   const darkSwatches=['#bea0d9','#74a9d7','#ac9dd7','#f1ae83','#58bdaa','#e295ae','#a5be82','#8dc0cd','#e9c45d','#fa9385','#76d698','#a7b3df'];
-  function catColor(c) {
-    const palette=document.documentElement.dataset.theme==='dark'?darkSwatches:swatches;
+  function catColor(c,palette=document.documentElement.dataset.theme==='dark'?darkSwatches:swatches) {
     const i=state.categories.filter(s=>s.kind===c.kind && s.id!==s.kind+'.loan').findIndex(s=>s.id===c.id);
     return i<0?'var(--green)':palette[i%palette.length];
   }
@@ -250,10 +258,10 @@
   const card=(html,cls='')=>`<div class="card lg-card ${cls}">${html}</div>`;
   const section=title=>`<h2>${esc(title)}</h2>`;
   const heading=t=>`<div class="lg-section-label">${esc(t)}</div>`;
-  const detail=(title,value)=>`<div class="lg-detail"><span>${esc(title)}</span><strong>${esc(value)}</strong></div>`;
+  const detail=(title,value,match)=>`<div class="lg-detail"><span>${esc(title)}</span><strong${match?` data-match="${esc(match)}"`:''}>${esc(value)}</strong></div>`;
   const headIcon=(label,icon,fn)=>({label,icon,run:()=>run(fn)});
   const headText=(label,fn,disabled=false)=>({label,text:label,run:()=>run(fn),disabled});
-  const emptyCard=(title,body)=>card(glyph('hisob',23)+`<div><b>${esc(title)}</b><p>${esc(body)}</p></div>`,'lg-empty');
+  const emptyCard=(title,body)=>card(glyph('wallet',23)+`<div><b>${esc(title)}</b><p>${esc(body)}</p></div>`,'lg-empty');
   function sheetBackground() {
     const scene=document.getElementById('scene'), previous=scene.cloneNode(true);
     // Shadow DOM isolates the frozen background’s IDs and accessible controls from the live sheet.
@@ -277,18 +285,15 @@
   }
   function keyboardBar(root) {
     if(!window.Device)return;
-    const viewport=window.visualViewport;
-    const baseline=Math.max(window.innerHeight,viewport?.height || 0);
     const bar=document.createElement('div');bar.className='lg-keyboard-bar';bar.hidden=true;
     const close=document.createElement('button');close.type='button';close.setAttribute('aria-label','Klaviaturani yopish');close.innerHTML=glyph('keyboard',23);
     close.onclick=()=>document.activeElement?.blur();bar.appendChild(close);document.getElementById('scene').appendChild(bar);
     const update=()=>{
       const active=root.contains(document.activeElement) && document.activeElement.matches('textarea,input:not([type=checkbox])');
-      bar.hidden=!active || baseline-Math.min(window.innerHeight,viewport?.height || window.innerHeight)<80;
+      bar.hidden=!active;
     };
     root.addEventListener('focusin',update);root.addEventListener('focusout',update);
-    window.addEventListener('resize',update);viewport?.addEventListener('resize',update);
-    stopKeyboard=()=>{window.removeEventListener('resize',update);viewport?.removeEventListener('resize',update);bar.remove();stopKeyboard=()=>{};};
+    stopKeyboard=()=>{bar.remove();stopKeyboard=()=>{};};
   }
   function view(title,html,back,refresh,chrome={}) {
     clearLayer();renderAgain=refresh; events=[];
@@ -360,6 +365,16 @@
     });
   }
   function entryLabel(e) { return e.note || (isLoan(e) ? loanTitle(e) : index.cats.get(e.categoryID).name); }
+  function entryBadge(c) {
+    const color=c.kind==='income'?'var(--green)':'var(--lg-expense)';
+    return badge(catIcon(c),c.id===c.kind+'.loan'?color:`var(--lg-${c.kind}-icon,${catColor(c,swatches)})`);
+  }
+  function statusBadge(e) {
+    if(!e.planned && (!isLoan(e) || e.loanID))return '';
+    const status=e.planned?'planned':loanStatus(e);
+    const label=e.planned?TYPES.planned:LOAN_STATES[status];
+    return `<small class="lg-status ${status}">${glyph(status==='closed'?'verify':'clock',14)}${label}</small>`;
+  }
   function dayTotalRow(incoming,outgoing,loan=false) {
     if(!incoming && !outgoing)return '';
     const title=loan?'Jami qarz':'Jami', amounts=[], labels=[title];
@@ -389,9 +404,14 @@
       while(end<entries.length && entries[end].day===day) {
         const e=entries[end++];
         if(end>limit)continue;
-        const c=index.cats.get(e.categoryID), status=e.planned ? TYPES.planned : isLoan(e) && !e.loanID ? LOAN_STATES[loanStatus(e)] : '';
-        const subtitle=e.dueDay && remaining(e)>0 ? 'Qaytarish muddati · '+dayName(e.dueDay) : e.note || c.archived ? catLabel(c) : '';
-        html+=button(badge(catIcon(c),catColor(c))+`<span class="lg-text"><b>${esc(entryLabel(e))}</b>${subtitle?`<small>${esc(subtitle)}</small>`:''}</span>${status?`<small class="lg-status ${e.planned?'planned':''}">${esc(status)}</small>`:''}<strong class="lg-value ${e.kind}">${e.kind==='income'?'+':'−'}${money(e.amount)}</strong>`,()=>openEntry(e.id,back),'lg-entry');
+        const c=index.cats.get(e.categoryID);
+        const due=e.dueDay && remaining(e)>0;
+        const date=due && (e.dueDay.slice(0,4)===day.slice(0,4)
+          ? Number(e.dueDay.slice(8))+'-'+MONTHS[Number(e.dueDay.slice(5,7))-1].toLowerCase() : dayName(e.dueDay));
+        const subtitle=due ? 'Qaytarish muddati · '+date
+          : e.note || c.archived ? catLabel(c) : '';
+        const text=`<span class="lg-text"><b>${esc(entryLabel(e))}</b>${subtitle?`<small>${esc(subtitle)}</small>`:''}</span>`;
+        html+=button(entryBadge(c)+text+statusBadge(e)+`<strong class="lg-value ${e.kind}">${e.kind==='income'?'+':'−'}${money(e.amount)}</strong>`,()=>openEntry(e.id,back),'lg-entry');
       }
       html+=dayTotal(entries.slice(start,end))+'</div>';
       start=end;
@@ -402,10 +422,22 @@
     const e=index.entries.get(id); if(!e) {back();return;}
     if(isLoan(e) && !e.loanID) loanDetail(id,back); else startEditor(e,null,back);
   }
+  function cycleCaption(cycle) {
+    const first=cycle.start.day, last=cycle.last;
+    if(!last)return dayName(first)+'dan boshlab';
+    if(first===last)return dayName(first);
+    const names=['yan','fev','mar','apr','may','iyun','iyul','avg','sen','okt','noy','dek'];
+    const short=day=>Number(day.slice(8))+'-'+names[Number(day.slice(5,7))-1];
+    return short(first)+(first.slice(0,4)===last.slice(0,4)?'':' '+first.slice(0,4))+' – '+short(last)+' '+last.slice(0,4);
+  }
   function monthBar(f,apply) {
     const prev=adjacent(f,-1), next=adjacent(f,1), cycle=f.pay && f.months.length===1 ? chosenCycles(f)[0] : null;
-    const caption=cycle ? dayName(cycle.start.day)+(cycle.last?' – '+dayName(cycle.last):'dan boshlab') : f.pay ? 'Birinchi oylik tushumini kiriting' : '';
-    return `<div class="card lg-pager">${prev?button(glyph('back',17),()=>apply(prev),'','aria-label="Oldingi oy"'):'<span></span>'}<span><b>${esc(periodName(f))}</b>${caption?`<small>${esc(caption)}</small>`:''}</span>${next?button(glyph('chevron',17),()=>apply(next),'','aria-label="Keyingi oy"'):'<span></span>'}</div>`;
+    const caption=cycle ? cycleCaption(cycle) : f.pay && f.months.length===1 ? (index.cycles.length?'Birinchi oylik hali boshlanmagan':'Birinchi oylik tushumini kiriting') : '';
+    const title=cycle && cycle.start.day.slice(0,4)===cycle.id.slice(0,4)
+      ? MONTHS[Number(cycle.id.slice(5,7))-1]+' oyligi' : periodName(f);
+    const previous=prev?button(glyph('back',18),()=>apply(prev),'','aria-label="Oldingi oy"'):'';
+    const following=next?button(glyph('chevron',18),()=>apply(next),'','aria-label="Keyingi oy"'):'';
+    return `<div class="card lg-pager lg-month-pager">${previous}<span><b>${esc(title)}</b>${caption?`<small>${esc(caption)}</small>`:''}</span>${following}</div>`;
   }
   function home() {
     load(); if(!state) {view('Hisob',()=>card(esc(errors.store)),undefined,null);return;}
@@ -414,8 +446,8 @@
     view('Hisob',()=>{
       let html=monthBar(f,filter=>{overviewFilter=filter;home();});
       html+=`<div class="card lg-balance"><div class="muted">Sarflash mumkin</div><div class="lg-hero ${available<0n?'expense':'income'}">${money(available)} <span>so‘m</span></div>`+
-        button(detail('Umumiy qoldiq',cash(balance.value))+glyph('info',17),()=>balancePage(f),'lg-link')+
-        button(detail('Rejalashtirilgan chiqim',cash(t.planned))+glyph('chevron',14),()=>startHistory(true),'lg-link')+'</div>';
+        button(detail('Umumiy qoldiq',cash(balance.value),cash(t.planned))+glyph('info',17),()=>balancePage(f),'lg-link')+
+        button(detail('Rejalashtirilgan chiqim',cash(t.planned),cash(balance.value))+glyph('chevron',14),()=>startHistory(true),'lg-link')+'</div>';
       html+=`<div class="lg-summary"><span>Kirim <b class="income">${t.income?'+':''}${money(t.income)}</b></span><span>Chiqim <b class="expense">${t.expense?'−':''}${money(t.expense)}</b></span></div>`;
       if(state.entries.some(e=>e.dueDay>=today() && remaining(e)>0) && App.permissions && !App.permissions().notifications) html+=button('Qarz eslatmalari uchun bildirishnomaga ruxsat bering',()=>App.notificationSettings(),'lg-warning');
       html+=button('Yozuvlar tarixi '+glyph('chevron',18),()=>startHistory(false),'lg-heading-button');
@@ -486,16 +518,16 @@
       html+=card(`<div class="lg-amount-top"><label for="lg-amount">${amountLabel}</label>${loan?button('To‘liq summa',()=>{d.amount=money(permitted,d.digits);editor();},'lg-flat'):''}</div><div class="lg-amount-row"><input id="lg-amount" type="text" inputmode="decimal" value="${esc(d.amount)}" placeholder="0" autocomplete="off" ${listen('input',el=>{d.amount=groupInput(el);repaymentHint();App.chrome(chrome());})}><select aria-label="Birlik" style="width:${d.digits===2?3:d.digits===5?5.8:6.8}em" ${listen('change',el=>{const digits=Number(el.value);if(d.amount.trim())d.amount=money(parseMoney(d.amount,false,d.digits),digits);d.digits=digits;editor();})}>${units.map(([v,t])=>`<option value="${v}" ${v===unit?'selected':''}>${t}</option>`).join('')}</select></div>`,'lg-amount-card');
       const c=index.cats.get(d.categoryID);
       if(!d.fixed) {
-        html+=button(badge(catIcon(c),catColor(c))+settingLabel('Kategoriya',catLabel(c))+glyph('chevron',14),categoryPicker,'card lg-fieldrow');
+        html+=button(entryBadge(c)+settingLabel('Kategoriya',catLabel(c))+glyph('chevron',14),categoryPicker,'card lg-fieldrow');
         if(old && !isLoan(old) && isLoan(d)) {
           const options=state.entries.filter(e=>!e.loanID && isLoan(e) && e.kind!==d.kind && e.day<=d.day && remaining(e)>0);
           if(options.length) html+=card(selection('Qaysi qarz uchun?', [['','Yangi qarz'],...options.map(e=>[e.id,entryLabel(e)+' · '+cash(remaining(e))])],d.loanID||'',id=>{d.loanID=id||null;editor();}));
         }
-        html+=`<label class="card lg-fieldrow lg-note">${badge('note','var(--ink)')}<span class="lg-copy"><small>Izoh</small><textarea aria-label="Izoh" rows="1" maxlength="600" placeholder="Izoh yozing (ixtiyoriy)" ${listen('input',el=>{d.note=el.value;el.style.height='auto';el.style.height=el.scrollHeight+'px';})}>${esc(d.note)}</textarea></span></label>`;
+        html+=`<label class="card lg-fieldrow lg-note">${badge('pen','var(--ink)')}<span class="lg-copy"><small>Izoh</small><textarea aria-label="Izoh" rows="1" maxlength="600" placeholder="Izoh yozing (ixtiyoriy)" ${listen('input',el=>{d.note=el.value;el.style.height='auto';el.style.height=el.scrollHeight+'px';})}>${esc(d.note)}</textarea></span></label>`;
       }
       if(!old && d.kind==='expense' && !isLoan(d)) {
         const label=d.planned?'Rejadagi to‘lov sanasi':'Sana';
-        html+=card(button(badge('calendar','var(--green)')+(d.datesOpen?'<b>Sana</b>':settingLabel(label,dayName(d.day)))+`<span class="lg-caret ${d.datesOpen?'opened':''}">${glyph('chevron',14)}</span>`,()=>{d.datesOpen=!d.datesOpen;editor();},'lg-fieldrow')+(d.datesOpen?check('Rejalashtirish',d.planned,on=>{d.planned=on;editor();})+dayRow(d.planned?label:'Chiqim sanasi',d.day,setDay,editor,undefined,undefined,null)+(d.planned&&state.mode==='salary'?`<small>Hisob davri · ${esc(hintPeriod(d.day))}</small>`:''):''),'lg-datecard');
+        html+=card(button(badge('dateBadge','var(--ink)')+(d.datesOpen?'<b>Sana</b>':settingLabel(label,dayName(d.day)))+`<span class="lg-caret ${d.datesOpen?'opened':''}">${glyph('chevron',14)}</span>`,()=>{d.datesOpen=!d.datesOpen;editor();},'lg-fieldrow')+(d.datesOpen?check('Rejalashtirish',d.planned,on=>{d.planned=on;editor();})+dayRow(d.planned?label:'Chiqim sanasi',d.day,setDay,editor,undefined,undefined,null)+(d.planned&&state.mode==='salary'?`<small>Hisob davri · ${esc(hintPeriod(d.day))}</small>`:''):''),'lg-datecard');
       } else html+=card(dayRow(d.planned?'Rejadagi sana':'Sana',d.day,setDay,editor,loan?.day),'lg-datecard');
       if(d.categoryID==='income.salary' && state.mode==='salary') {
         const m=d.salaryMonth||d.day.slice(0,7);
@@ -535,7 +567,7 @@
     const e=index.entries.get(id); if(!e || !isLoan(e) || e.loanID) {back();return;}
     const left=remaining(e), paid=e.amount-left, refresh=()=>loanDetail(id,back);
     view('Qarz',()=>{
-      let html=card(`<div class="lg-loan-title">${glyph('person')}<b>${esc(entryLabel(e))}</b><small class="lg-status">${LOAN_STATES[loanStatus(e)]}</small></div><p class="muted">${left ? e.kind==='expense'?'Menga qaytarilishi qolgan summa':'Qaytarishim qolgan summa':loanTitle(e)}</p><div class="lg-hero income">${cash(left||e.amount)}</div>`,'lg-loan-intro');
+      let html=card(`<div class="lg-loan-title">${glyph('person')}<b>${esc(entryLabel(e))}</b>${statusBadge(e)}</div><p class="muted">${left ? e.kind==='expense'?'Menga qaytarilishi qolgan summa':'Qaytarishim qolgan summa':loanTitle(e)}</p><div class="lg-hero income">${cash(left||e.amount)}</div>`,'lg-loan-intro');
       html+=card(detail(loanTitle(e),cash(e.amount))+(paid?detail('Qaytarilgan',cash(paid)):'')+detail('Qarz sanasi',dayName(e.day))+detail('Qaytarish sanasi',dayName(e.dueDay)));
       const payments=state.entries.filter(p=>p.loanID===id).sort((a,b)=>b.day.localeCompare(a.day)||b.created-a.created);
       if(payments.length) html+=section('Qarz bo‘yicha to‘lovlar')+card(payments.map(p=>button(detail(dayName(p.day),cash(p.amount)),()=>startEditor(p,null,refresh),'lg-link')).join(''));
@@ -565,7 +597,7 @@
       if(h.options.kind)labels.push(KINDS[h.options.kind]);
       if(h.options.type!=='all')labels.push(h.options.status?LOAN_STATES[h.options.status]+' qarzlar':TYPES[h.options.type]);
       if(f.categories.length)labels.push(f.categories.length===1?catLabel(index.cats.get(f.categories[0])):f.categories.length+' ta kategoriya');
-      let html=h.options.type==='planned'?'':`<div class="lg-count">${rows.length} ta yozuv</div>`+card(`<div class="lg-total">${glyph('down',18)}<span>Kirim</span><strong>${signedCash(t.income)}</strong></div><div class="lg-total lg-cost">${glyph('up',18)}<span>Chiqim</span><strong>${signedCash(-t.expense)}</strong></div>`,'lg-totals');
+      let html=h.options.type==='planned'?'':`<div class="lg-count">${rows.length} ta yozuv</div>`+card(`<div class="lg-total">${glyph('incomeCircle',18)}<span>Kirim</span><strong>${signedCash(t.income)}</strong></div><div class="lg-total lg-cost">${glyph('expenseCircle',18)}<span>Chiqim</span><strong>${signedCash(-t.expense)}</strong></div>`,'lg-totals');
       if(labels.length)html+=button(esc(labels.join(' · '))+' ⊗',reset,'lg-filter-badge','aria-label="Filtrlarni tozalash"');
       if(h.options.type==='planned')html+=card(detail(`${rows.length} ta reja`,cash(t.planned)));
       if(!rows.length)html+=emptyCard('Yozuv topilmadi',term?'Boshqa izoh yoki kategoriya nomini qidiring.':'Boshqa davr, kategoriya yoki yozuv turini tanlang.')+(term?button('Qidiruvni tozalash',()=>{h.query='';historyPage();},'lg-flat'):'');

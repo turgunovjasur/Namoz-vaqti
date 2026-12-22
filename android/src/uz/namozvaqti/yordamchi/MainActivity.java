@@ -7,6 +7,7 @@ import android.app.NotificationManager;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
@@ -21,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 public final class MainActivity extends Activity {
     private WebView web;
     private boolean ready;
+    private int backgroundColor;
     private int lastTopInset = -1, lastBottomInset = -1;
     private String pendingModule, pendingItem;
     private Content content;
@@ -37,7 +39,8 @@ public final class MainActivity extends Activity {
         config.setAllowContentAccess(false);
         config.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         config.setMediaPlaybackRequiresUserGesture(false);
-        web.setBackgroundColor(Color.rgb(238, 234, 226));
+        backgroundColor = Color.rgb(238, 234, 226);
+        web.setBackgroundColor(backgroundColor);
         web.addJavascriptInterface(new Device(), "Device");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
@@ -203,7 +206,13 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 boolean reading = "immersive".equals(kind);
                 int color = Color.parseColor(dark ? "#0E1412" : "#EEEAE2");
-                int top = "sheet".equals(kind) ? Color.parseColor(dark ? "#202721" : "#C1BEB6") : color;
+                if (color != backgroundColor) {
+                    // The area below a resized WebView is visible with a hardware keyboard.
+                    backgroundColor = color;
+                    getWindow().setBackgroundDrawable(new ColorDrawable(color));
+                    web.setBackgroundColor(color);
+                }
+                int top = "sheet".equals(kind) ? Color.parseColor(dark ? "#080B0A" : "#C1BEB6") : color;
                 getWindow().setStatusBarColor(top);
                 getWindow().setNavigationBarColor(reading ? Color.BLACK : color);
                 int flags = dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
