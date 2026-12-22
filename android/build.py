@@ -98,6 +98,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdk", type=Path, default=os.getenv("ANDROID_HOME") or os.getenv("ANDROID_SDK_ROOT") or Path.home()/"Library/Android/sdk")
     parser.add_argument("--jdk", type=Path, default=os.getenv("JAVA_HOME"), required=not bool(os.getenv("JAVA_HOME")))
-    parser.add_argument("--output", type=Path, default=ROOT/"output/android/Yordamchi-1.1.apk")
+    parser.add_argument("--output", type=Path, default=ROOT/"output/android/Yordamchi-1.2.apk")
     args = parser.parse_args()
     build(args.sdk.resolve(), args.jdk.resolve()/"bin", args.output.resolve())
