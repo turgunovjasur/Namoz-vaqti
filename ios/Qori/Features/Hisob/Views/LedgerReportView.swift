@@ -237,23 +237,8 @@ struct LedgerReportView: View {
         .accessibilityIdentifier("hisob.reportCategory." + item.id)
     }
 
-    private func changeColor(_ value: Decimal, from old: Decimal) -> Color {
-        if value == old { return HisobStyle.secondaryInk }
-        return (value > old) == (direction == .income) ? HisobStyle.green : HisobStyle.expense
-    }
-
-    private func changeSubtitle(current: Decimal, previous: Decimal) -> String? {
-        if direction == .expense {
-            // With no previous spending, the amount already appears in place of the percentage.
-            return previous > 0 ? LedgerMoney.compact(current).label : nil
-        }
-        guard previous > 0 else { return "Oldingi davrda 0 so‘m" }
-        return LedgerMoney.compact(previous).label + " → " + LedgerMoney.compact(current).label
-    }
-
     private func changesCard(_ report: LedgerReport, colors: [String: Color]) -> some View {
-        let old = Dictionary(uniqueKeysWithValues: report.previousCategories.map { ($0.id, $0.amount) })
-        let new = Dictionary(uniqueKeysWithValues: report.categories.map { ($0.id, $0.amount) })
+        let totals = Dictionary(uniqueKeysWithValues: report.categories.map { ($0.id, $0.amount) })
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("O‘zgarishlar").font(.title3.bold())
@@ -261,7 +246,7 @@ struct LedgerReportView: View {
                 Text("so‘m").font(.subheadline).foregroundStyle(HisobStyle.secondaryInk)
             }.padding(.bottom, 10)
             ForEach(report.changes) { category in
-                let a = old[category.id] ?? 0, b = new[category.id] ?? 0
+                let amount = totals[category.id] ?? 0
                 let tint = colors[category.id] ?? HisobStyle.green
                 let isOpen = selectedID == category.id
                 VStack(alignment: .leading, spacing: 0) {
@@ -269,16 +254,10 @@ struct LedgerReportView: View {
                     Button { toggleCategory(category.id) } label: {
                         HStack(spacing: 10) {
                             categoryIcon(category.symbol, color: tint)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(category.displayName).font(.body.weight(.semibold))
-                                if let subtitle = changeSubtitle(current: b, previous: a) {
-                                    Text(subtitle).font(.subheadline)
-                                        .foregroundStyle(HisobStyle.secondaryInk).minimumScaleFactor(0.78)
-                                }
-                            }
+                            Text(category.displayName).font(.body.weight(.semibold))
                             Spacer(minLength: 0)
-                            Text(LedgerReport.change(b, from: a)).monospacedDigit().bold()
-                                .foregroundStyle(changeColor(b, from: a)).lineLimit(1).minimumScaleFactor(0.75)
+                            Text(LedgerMoney.compact(amount).label).monospacedDigit().bold()
+                                .lineLimit(1).minimumScaleFactor(0.75)
                                 .layoutPriority(1)
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                                 .foregroundStyle(HisobStyle.secondaryInk).rotationEffect(.degrees(isOpen ? 90 : 0))
@@ -288,7 +267,7 @@ struct LedgerReportView: View {
                     }.buttonStyle(.plain).accessibilityIdentifier("hisob.reportChange." + category.id)
                         .accessibilityValue(isOpen ? "Ochiq" : "Yopiq")
                     if isOpen {
-                        inlineEntries(.init(category: category, amount: b), report: report, tint: tint)
+                        inlineEntries(.init(category: category, amount: amount), report: report, tint: tint)
                     }
                 }.id(ScrollTarget.category(category.id))
             }

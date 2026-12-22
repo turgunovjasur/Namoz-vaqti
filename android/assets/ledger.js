@@ -445,9 +445,11 @@
     const f=overviewFilter, entries=periodEntries(f), t=totals(entries), balance=closing(f), available=balance.value-t.planned;
     view('Hisob',()=>{
       let html=monthBar(f,filter=>{overviewFilter=filter;home();});
+      const balanceText=cash(balance.value), plannedText=t.planned>0n?cash(t.planned):null;
       html+=`<div class="card lg-balance"><div class="muted">Sarflash mumkin</div><div class="lg-hero ${available<0n?'expense':'income'}">${money(available)} <span>so‘m</span></div>`+
-        button(detail('Umumiy qoldiq',cash(balance.value),cash(t.planned))+glyph('info',17),()=>balancePage(f),'lg-link')+
-        button(detail('Rejalashtirilgan chiqim',cash(t.planned),cash(balance.value))+glyph('chevron',14),()=>startHistory(true),'lg-link')+'</div>';
+        button(detail('Umumiy qoldiq',balanceText,plannedText)+glyph('info',17),()=>balancePage(f),'lg-link');
+      if(plannedText)html+=button(detail('Rejalashtirilgan chiqim',plannedText,balanceText)+glyph('chevron',14),()=>startHistory(true),'lg-link');
+      html+='</div>';
       html+=`<div class="lg-summary"><span>Kirim <b class="income">${t.income?'+':''}${money(t.income)}</b></span><span>Chiqim <b class="expense">${t.expense?'−':''}${money(t.expense)}</b></span></div>`;
       if(state.entries.some(e=>e.dueDay>=today() && remaining(e)>0) && App.permissions && !App.permissions().notifications) html+=button('Qarz eslatmalari uchun bildirishnomaga ruxsat bering',()=>App.notificationSettings(),'lg-warning');
       html+=button('Yozuvlar tarixi '+glyph('chevron',18),()=>startHistory(false),'lg-heading-button');
@@ -576,7 +578,10 @@
     },back,refresh,{actions:[headText('Tahrirlash',()=>startEditor(e,null,refresh))]});
   }
   const emptyOptions = () => ({kind:'',type:'all',status:''});
-  function startHistory(planned) { history={filter:defaultFilter(),options:{...emptyOptions(),type:planned?'planned':'all'},query:'',limit:80}; historyPage(); }
+  function startHistory(planned) {
+    history={filter:planned?clone(overviewFilter):defaultFilter(),options:{...emptyOptions(),type:planned?'planned':'all'},query:'',limit:80};
+    historyPage();
+  }
   function historyRows(rows,term) {
     const opt=history.options, f=history.filter;
     return rows.filter(e=>!e.loanID && (!opt.kind || e.kind===opt.kind) && (!f.categories.length || f.categories.includes(e.categoryID)) &&
@@ -672,9 +677,15 @@
     return shortDay(start)+(start.slice(0,4)!==end.slice(0,4)?' '+start.slice(0,4):'')+' – '+shortDay(end)+year;
   }
   function reportCompact(amount,signed=false) {
-    const [scale,unit]=[[100000000000n,'mlrd'],[100000000n,'mln'],[100000n,'ming'],[100n,'so‘m']].find(([n])=>amount>=n)||[100n,'so‘m'];
-    const scaled=(amount*100n+scale/2n)/scale;
-    return (scaled*scale===amount*100n?'':'≈ ')+(signed&&amount?'+':'')+money(scaled)+' '+unit;
+    const units=['so‘m','ming','mln','mlrd'];
+    let scale=100n, scaled=amount, index=0;
+    // Promote rounded values like 1 000 ming to 1 mln, using the original sum each time.
+    while(scaled>=1000n*100n && index<units.length-1) {
+      scale*=1000n;
+      scaled=(amount*100n+scale/2n)/scale;
+      index++;
+    }
+    return (scaled*scale===amount*100n?'':'≈ ')+(signed&&amount?'+':'')+money(scaled)+' '+units[index];
   }
   function reportDelta(current,prior) {
     if(!prior)return reportCompact(current,true);
@@ -766,7 +777,6 @@
     const heading=kind==='expense'?'Xarajatlar tarkibi':'Kirimlar tarkibi';
     const title=f.type==='month'&&!f.pay?'Oy hisoboti':'Davr hisoboti';
     const period=f.type==='all'?periodName(f):reportRange(start,end);
-    const changeColor=(a,b)=>a===b?'muted':(a>b)===(kind==='income')?'income':'negative';
     function share() {
       const lines=[title,period,'','Kirim  '+cash(t.income),'Chiqim  '+cash(t.expense),'Qarzlar farqi  '+signedCash(t.loanDifference),'Qoldiqdagi o‘zgarish  '+signedCash(t.difference)];
       if(prior)lines.push(reportRange(prior.start,prior.end)+' · '+KINDS[kind]+'  '+cash(last));
@@ -817,12 +827,9 @@
     function changes() {
       if(!prior||!ids.length)return '';
       return card('<div class="lg-changes-head"><h2>O‘zgarishlar</h2><small>so‘m</small></div>'+ids.map(id=>{
-        const c=index.cats.get(id),a=current.get(id)||0n,b=old.get(id)||0n;
+        const c=index.cats.get(id),amount=current.get(id)||0n;
         const open=id===selected;
-        const subtitle=kind==='expense'
-          ? (b?reportCompact(a):'')
-          : (b?reportCompact(b)+' → '+reportCompact(a):'Oldingi davrda 0 so‘m');
-        return button(badge(catIcon(c),catColor(c))+'<span class="lg-text"><b>'+esc(catLabel(c))+'</b>'+(subtitle?'<small>'+esc(subtitle)+'</small>':'')+'</span><strong class="'+changeColor(a,b)+'">'+esc(reportDelta(a,b))+'</strong>'+glyph('chevron',13),
+        return button(badge(catIcon(c),catColor(c))+'<span class="lg-text"><b>'+esc(catLabel(c))+'</b></span><strong>'+esc(reportCompact(amount))+'</strong>'+glyph('chevron',13),
           row=>select(id,row),'lg-change-row','aria-expanded="'+open+'"')+(open?details():'');
       }).join(''),'lg-changes');
     }

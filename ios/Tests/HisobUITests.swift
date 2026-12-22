@@ -193,6 +193,12 @@ final class HisobUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-previewOpenLoans"]
         app.launch()
+        let plannedHistory = app.buttons["hisob.plannedHistory"]
+        let plannedAmount = app.staticTexts["hisob.plannedAmount"]
+        let balance = app.staticTexts["hisob.balance"]
+        XCTAssertTrue(balance.waitForExistence(timeout: 5))
+        XCTAssertFalse(plannedHistory.exists)
+        XCTAssertFalse(plannedAmount.exists)
         app.buttons["hisob.add"].tap()
         let amount = app.textFields["hisob.amount"]
         XCTAssertTrue(amount.waitForExistence(timeout: 5))
@@ -224,7 +230,10 @@ final class HisobUITests: XCTestCase {
         XCTAssertEqual(dateSection.label, "Rejadagi to‘lov sanasi")
         XCTAssertEqual(dateSection.value as? String, selectedDate)
         app.buttons["hisob.save"].tap()
-        app.buttons["hisob.plannedHistory"].tap()
+        XCTAssertTrue(plannedAmount.waitForExistence(timeout: 5))
+        XCTAssertEqual(plannedAmount.label, "1 500 000 so‘m")
+        XCTAssertEqual(balance.frame.minX, plannedAmount.frame.minX, accuracy: 1)
+        plannedHistory.tap()
         let plannedTotal = app.descendants(matching: .any)["hisob.plannedTotal"].firstMatch
         XCTAssertTrue(plannedTotal.waitForExistence(timeout: 5))
         XCTAssertEqual(plannedTotal.label, "1 ta reja")
@@ -273,6 +282,11 @@ final class HisobUITests: XCTestCase {
         paid.tap()
         XCTAssertTrue(app.navigationBars["Yozuvni tahrirlash"].exists)
         XCTAssertFalse(app.buttons["hisob.confirmPlanned"].exists)
+        app.buttons["Yopish"].tap()
+        app.navigationBars["Yozuvlar tarixi"].buttons.firstMatch.tap()
+        XCTAssertTrue(balance.waitForExistence(timeout: 5))
+        XCTAssertFalse(plannedHistory.exists)
+        XCTAssertFalse(plannedAmount.exists)
     }
 
     func testSummaryColumnsStayAlignedAcrossMonths() {
@@ -430,12 +444,12 @@ final class HisobUITests: XCTestCase {
     func testBalanceColumnAndOverviewMonthInfo() {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans", "-sampleDailyTotals"]
         app.launch()
-        app.tabBars.buttons["Hisob"].tap()
         let balance = app.staticTexts["hisob.balance"]
-        let planned = app.staticTexts["hisob.plannedAmount"]
-        XCTAssertTrue(planned.waitForExistence(timeout: 5))
-        XCTAssertEqual(balance.frame.minX, planned.frame.minX, accuracy: 1)
+        XCTAssertTrue(balance.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["hisob.plannedHistory"].exists)
+        XCTAssertFalse(app.staticTexts["Rejalashtirilgan chiqim"].exists)
         capture(app, "Hisob-summalar")
         let period = app.staticTexts["hisob.month"]
         let initialMonth = period.label
@@ -554,21 +568,25 @@ final class HisobUITests: XCTestCase {
         }
         let transport = app.buttons["hisob.reportChange.expense.transport"]
         XCTAssertTrue(transport.waitForExistence(timeout: 5))
-        XCTAssertFalse(transport.label.contains("Oldingi davrda"))
-        XCTAssertFalse(transport.label.contains("→"))
-        XCTAssertEqual(transport.label.components(separatedBy: "101,5 ming").count, 2)
+        func checkAmount(_ row: XCUIElement, _ amount: String) {
+            let label = row.label
+            XCTAssertEqual(label.components(separatedBy: amount).count, 2, label)
+            for comparison in ["Oldingi davrda", "→", "%", "+", "−"] {
+                XCTAssertFalse(label.contains(comparison), label)
+            }
+        }
+        checkAmount(transport, "101,5 ming")
         checkReportLayout()
         capture(app, "Davr-chiqim")
         app.buttons["Keyingi davr"].tap()
         XCTAssertTrue(app.staticTexts["Bu davrda to‘langan chiqim yo‘q."].waitForExistence(timeout: 3))
-        XCTAssertTrue(transport.label.contains("0 so‘m"))
-        XCTAssertTrue(transport.label.contains("−100%"))
+        checkAmount(transport, "0 so‘m")
         XCTAssertFalse(transport.label.contains("101,5 ming"))
-        XCTAssertFalse(transport.label.contains("→"))
         app.buttons["Oldingi davr"].tap()
         app.buttons["hisob.reportDirection.income"].tap()
         XCTAssertTrue(app.buttons["hisob.reportCategory.income.salary"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["hisob.reportChange.income.salary"].exists)
+        checkAmount(app.buttons["hisob.reportChange.income.salary"], "1,5 mln")
+        checkAmount(app.buttons["hisob.reportChange.income.extra"], "≈ 15,77 ming")
         checkReportLayout()
         capture(app, "Davr-kirim")
         app.buttons["hisob.reportDirection.expense"].tap()
@@ -582,7 +600,7 @@ final class HisobUITests: XCTestCase {
         let other = app.buttons["hisob.reportChange.expense.other"]
         let total = app.staticTexts["hisob.reportCategoryAmount"]
         XCTAssertFalse(total.exists)
-        XCTAssertTrue(transport.label.contains("+101,5 ming"))
+        checkAmount(transport, "101,5 ming")
         transport.tap()
         XCTAssertEqual(total.label, "101 500 so‘m")
         XCTAssertGreaterThan(total.frame.minY, transport.frame.maxY)

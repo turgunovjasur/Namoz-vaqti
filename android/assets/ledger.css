@@ -189,7 +189,6 @@
 .lg-changes{gap:0;padding-bottom:6px}
 .lg-changes-head{padding-bottom:10px}
 .lg .lg-change-row{gap:10px;padding-block:10px;font-size:17px}
-.lg .lg-change-row small{font-size:14px}
 .lg .lg-change-row svg:last-child{color:var(--lg-muted)}
 .lg .lg-change-row .lg-icon svg{color:var(--tint)}
 .lg-report-kinds{display:flex}

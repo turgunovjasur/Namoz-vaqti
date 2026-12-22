@@ -228,17 +228,19 @@ struct HisobView: View {
                 Button { balanceHelp = true } label: { Image(systemName: "info.circle").appIconTarget() }
                     .accessibilityLabel("Umumiy qoldiq qanday hisoblanadi?")
             }
-            NavigationLink {
-                LedgerHistoryView(initial: store.defaultFilter, plannedOnly: true)
-            } label: {
-                HStack(spacing: 4) {
-                    amountLayout {
-                        Text("Rejalashtirilgan chiqim").frame(maxWidth: .infinity, alignment: .leading)
-                        amountColumn(plannedText, matching: balanceText, id: "hisob.plannedAmount")
-                    }
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).appIconTarget()
-                }.frame(minHeight: AppControl.minimumHeight).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityIdentifier("hisob.plannedHistory")
+            if planned > 0 {
+                NavigationLink {
+                    LedgerHistoryView(initial: filter, plannedOnly: true)
+                } label: {
+                    HStack(spacing: 4) {
+                        amountLayout {
+                            Text("Rejalashtirilgan chiqim").frame(maxWidth: .infinity, alignment: .leading)
+                            amountColumn(plannedText, matching: balanceText, id: "hisob.plannedAmount")
+                        }
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).appIconTarget()
+                    }.frame(minHeight: AppControl.minimumHeight).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("hisob.plannedHistory")
+            }
         }.font(.subheadline).foregroundStyle(HisobStyle.ink).padding(.horizontal, 16).padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(HisobStyle.mint, in: RoundedRectangle(cornerRadius: AppRadius.card))
