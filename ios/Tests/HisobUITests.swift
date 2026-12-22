@@ -653,20 +653,61 @@ final class HisobUITests: XCTestCase {
         app.launchArguments = ["-previewHisobHistory", "-sampleDailyTotals"]
         app.launch()
         let headers = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.day.'"))
+        let totals = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.dayTotal.'"))
         let eighth = headers.element(boundBy: 0)
         XCTAssertTrue(eighth.waitForExistence(timeout: 8))
         XCTAssertTrue(eighth.identifier.hasSuffix("-08"))
-        XCTAssertEqual(eighth.value as? String, "Kirim +15 772 so‘m, Chiqim −2 383 so‘m")
-        XCTAssertEqual(headers.element(boundBy: 1).value as? String, "Kirim +1 500 000 so‘m, Chiqim −350 000 so‘m")
-        XCTAssertEqual(headers.element(boundBy: 2).value as? String, "Chiqim −125 000 so‘m")
-        XCTAssertEqual(headers.element(boundBy: 3).value as? String, "Kirim +800 000 so‘m")
+        XCTAssertEqual(totals.count, 2)
+        let first = totals.element(boundBy: 0)
+        XCTAssertEqual(first.label, "Jami")
+        XCTAssertTrue(first.identifier.hasSuffix("-08"))
+        XCTAssertEqual(first.value as? String, "Kirim +15 772 so‘m, Chiqim −2 383 so‘m")
+        let lastRow = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Xizmat haqi'")).firstMatch
+        XCTAssertTrue(lastRow.exists)
+        XCTAssertGreaterThanOrEqual(first.frame.minY, lastRow.frame.maxY)
+        XCTAssertLessThan(first.frame.maxY, headers.element(boundBy: 1).frame.minY)
+        XCTAssertEqual(totals.element(boundBy: 1).value as? String, "Kirim +1 500 000 so‘m, Chiqim −350 000 so‘m")
         capture(app, "Hisob-kunlik-jami")
         app.buttons["hisob.search"].tap()
         let search = app.textFields["hisob.searchField"]
         XCTAssertTrue(search.waitForExistence(timeout: 4))
         search.typeText("Avtobus\n")
         XCTAssertEqual(headers.count, 1)
-        XCTAssertEqual(eighth.value as? String, "Chiqim −1 500 so‘m")
+        XCTAssertEqual(totals.count, 0)
+        XCTAssertEqual(app.staticTexts["hisob.total.income"].label, "0 so‘m")
+        XCTAssertEqual(app.staticTexts["hisob.total.expense"].label, "1 500 so‘m")
+    }
+
+    func testHistorySearchTotalsFollowAllMatchingDays() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewHisobHistory", "-sampleDailyTotals"]
+        app.launch()
+        let income = app.staticTexts["hisob.total.income"]
+        let expense = app.staticTexts["hisob.total.expense"]
+        XCTAssertTrue(income.waitForExistence(timeout: 8))
+        func checkTotals(_ incoming: String, _ outgoing: String) {
+            XCTAssertEqual(income.label, incoming + " so‘m")
+            XCTAssertEqual(expense.label, outgoing + " so‘m")
+        }
+        checkTotals("2 315 772", "477 383")
+        app.buttons["hisob.search"].tap()
+        let search = app.textFields["hisob.searchField"]
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        search.typeText("k") // Keshbek on the 8th, Oylik and Taksi on the 7th.
+        checkTotals("1 515 772", "100 000")
+        let totals = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'hisob.dayTotal.'"))
+        XCTAssertEqual(totals.count, 1)
+        XCTAssertEqual(totals.firstMatch.value as? String, "Kirim +1 500 000 so‘m, Chiqim −100 000 so‘m")
+        capture(app, "Hisob-qidiruv-jami")
+        search.typeText("e")
+        checkTotals("15 772", "0")
+        XCTAssertEqual(totals.count, 0)
+        search.typeText("x")
+        XCTAssertTrue(app.staticTexts["Yozuv topilmadi"].waitForExistence(timeout: 3))
+        checkTotals("0", "0")
+        app.buttons["Qidiruvni tozalash"].tap()
+        checkTotals("2 315 772", "477 383")
     }
 
     func testHistorySearchOpensAndRestoresList() {

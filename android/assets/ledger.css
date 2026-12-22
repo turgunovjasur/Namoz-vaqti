@@ -3,9 +3,11 @@
 .lg h2,.lg h3,.lg p,.lg small,.lg .card{margin:0}
 .lg h2{font-size:19px;font-weight:650;line-height:1.2}
 .lg h3{margin:5px 0 -7px;font-size:14px;color:var(--lg-muted);font-weight:550;padding-left:4px}
-.lg h3.lg-day{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;padding-inline:12px;font-weight:600}
-.lg-day-totals{margin-left:auto;text-align:right}
-.lg-day-totals:empty{display:none}
+.lg h3.lg-day{padding-inline:12px;font-weight:600}
+.lg-day-total{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--lg-rule);font-size:15px;font-weight:700}
+.lg-day-total>span:first-child{flex:none}
+.lg-day-amounts{min-width:0;text-align:right;color:var(--lg-muted)}
+.lg-day-amounts>span{display:inline-block;max-width:100%}
 .lg .card{background:var(--card);border-radius:16px;box-shadow:none;border:0}
 .lg-card{display:grid;gap:8px;padding:16px}
 .lg p{line-height:1.35}
@@ -62,8 +64,7 @@
 #main:has(+ #dock .lg-add-entry) .lg{padding-bottom:var(--lg-add-room)}
 #dock:has(.lg-add-entry){position:relative;margin-top:calc(-1 * var(--lg-add-room));background:transparent;pointer-events:none}
 #dock :is(.lg-add-entry,.lg-undo){pointer-events:auto}
-.lg .lg-entry.lg-beside-add{padding-inline-end:48px}
-.lg h3.lg-day.lg-beside-add{margin-inline-end:48px}
+.lg .lg-entry.lg-beside-add,.lg .lg-day-total.lg-beside-add{padding-inline-end:48px}
 .lg .lg-warning{padding:0;color:var(--lg-muted);font-size:13px;border:0;background:transparent;text-align:left}
 .lg-undo{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:12px;background:var(--upcoming)}
 .lg .lg-field{display:flex;gap:8px;align-items:center;justify-content:space-between}
@@ -192,7 +193,7 @@
 .lg-menu-name{font-weight:650}
 .lg-menu-dialog button+button{border-top:1px solid var(--line)}
 @media(max-width:350px){.lg-value{max-width:39%}
-.lg h3.lg-day{font-size:13px;padding-inline:8px;column-gap:6px}
+.lg h3.lg-day{font-size:13px;padding-inline:8px}
 .lg-status{font-size:10px!important}
 .lg-entry{gap:5px!important}
 .lg-distribution{grid-template-columns:1fr;gap:6px}

@@ -518,44 +518,57 @@ struct LedgerEntryRow: View {
 
 struct LedgerDayHeader: View {
     let day: String
-    let totals: LedgerTotals
 
     var body: some View {
         let today = day == LedgerDate.key(Date())
-        let title = (today ? "Bugun · " : "") + LedgerDate.label(day)
-        let income = totals.income > 0 ? LedgerMoney.signedText(totals.income) : nil
-        let expense = totals.expense > 0 ? LedgerMoney.signedText(-totals.expense) : nil
-        let amounts = HStack(spacing: 4) {
-            if let income { Text(income).foregroundStyle(HisobStyle.green) }
-            if income != nil && expense != nil { Text("/") }
-            if let expense { Text(expense).foregroundStyle(HisobStyle.red) }
-        }.monospacedDigit()
+        Text((today ? "Bugun · " : "") + LedgerDate.label(day))
+            .font(.subheadline.weight(.semibold)).textCase(nil)
+            .foregroundStyle(HisobStyle.secondaryInk)
+            .padding(.horizontal, 12)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("hisob.day.\(day)")
+    }
+}
 
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) {
-                Text(title)
-                Spacer(minLength: 8)
-                amounts
+struct LedgerDayTotal: View {
+    private let day: String
+    private let income: String?
+    private let expense: String?
+
+    init?(entries: [LedgerEntry]) {
+        let transactions = entries.filter { !$0.isPlanned && !$0.isLoan }
+        guard transactions.count > 1 else { return nil }
+        day = transactions[0].day
+        let totals = LedgerTotals(transactions)
+        income = totals.income > 0 ? LedgerMoney.signedText(totals.income) : nil
+        expense = totals.expense > 0 ? LedgerMoney.signedText(-totals.expense) : nil
+    }
+
+    var body: some View {
+        let incoming = income.map { Text($0).foregroundStyle(HisobStyle.green) }
+        let outgoing = expense.map { Text($0).foregroundStyle(HisobStyle.red) }
+        HStack(spacing: 8) {
+            Text("Jami").foregroundStyle(HisobStyle.ink)
+            Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 5) {
+                    incoming
+                    if income != nil && expense != nil { Text("/").foregroundStyle(HisobStyle.secondaryInk) }
+                    outgoing
+                }
+                VStack(alignment: .trailing, spacing: 3) {
+                    incoming
+                    outgoing
+                }
             }
-            HStack(spacing: 0) {
-                Text(today ? "Bugun" : LedgerDate.shortLabel(day, includeYear: true))
-                Spacer(minLength: 8)
-                amounts
-            }.font(.footnote.weight(.semibold))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                amounts.minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .trailing)
-            }
+            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         }
-        .font(.subheadline.weight(.semibold)).textCase(nil)
-        .foregroundStyle(HisobStyle.secondaryInk)
-        .padding(.horizontal, 12)
+        .font(.subheadline.bold()).padding(.vertical, 10)
         .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityLabel(title)
+        .accessibilityLabel("Jami")
         .accessibilityValue([income.map { "Kirim \($0) so‘m" }, expense.map { "Chiqim \($0) so‘m" }]
             .compactMap { $0 }.joined(separator: ", "))
-        .accessibilityIdentifier("hisob.day.\(day)")
+        .accessibilityIdentifier("hisob.dayTotal.\(day)")
     }
 }
 
@@ -586,14 +599,16 @@ struct LedgerEntryGroups: View {
             ForEach(groups.keys.sorted(by: >), id: \.self) { day in
                 VStack(alignment: .leading, spacing: 4) {
                     let rows = groups[day] ?? []
-                    LedgerDayHeader(day: day, totals: LedgerTotals(fullDays[day] ?? []))
-                        .modifier(LedgerAddButtonClearance(buttonFrame: addButtonFrame))
-                        .padding(.bottom, 6)
+                    LedgerDayHeader(day: day).padding(.bottom, 6)
                     VStack(spacing: 0) {
                         ForEach(rows) { entry in
                             if entry.id != rows.first?.id { Divider().padding(.leading, 40) }
                             Button { onOpen(entry) } label: { LedgerEntryRow(entry: entry) }.buttonStyle(.plain)
                                 .modifier(LedgerAddButtonClearance(buttonFrame: addButtonFrame))
+                        }
+                        if let total = LedgerDayTotal(entries: fullDays[day] ?? []) {
+                            Divider()
+                            total.modifier(LedgerAddButtonClearance(buttonFrame: addButtonFrame))
                         }
                     }.padding(.horizontal, 12)
                         .background(HisobStyle.card, in: RoundedRectangle(cornerRadius: AppRadius.card))

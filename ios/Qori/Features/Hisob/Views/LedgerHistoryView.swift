@@ -17,16 +17,18 @@ struct LedgerHistoryView: View {
     }
 
     var body: some View {
-        let periodEntries = store.historyEntries(filter: periodOnly)
-        let totals = LedgerTotals(periodEntries)
-        let results = options.entries(in: store, period: filter, query: query)
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let results = options.entries(in: store, period: filter, query: term)
+        let totals = LedgerTotals(term.isEmpty && options.type != .planned
+                                  ? store.historyEntries(filter: periodOnly, newestFirst: false)
+                                  : results)
         let groups = Dictionary(grouping: results, by: \.day)
         let days = groups.keys.sorted(by: >)
         List {
             if results.isEmpty {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        if query.isEmpty {
+                        if term.isEmpty {
                             LedgerEmptyView(title: "Yozuv topilmadi", message: "Boshqa davr, kategoriya yoki yozuv turini tanlang.")
                                 .accessibilityElement(children: .contain)
                                 .accessibilityIdentifier("hisob.historyEmpty")
@@ -59,13 +61,23 @@ struct LedgerHistoryView: View {
                             editor = .init(entry: entry)
                         } label: { LedgerEntryRow(entry: entry) }
                         .buttonStyle(.plain)
+                        .listRowSeparator(entry.id == rows.last?.id ? .hidden : .automatic, edges: .bottom)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+                        .listRowBackground(HisobStyle.card)
+                    }
+                    if let total = LedgerDayTotal(entries: rows) {
+                        VStack(spacing: 0) {
+                            Rectangle().fill(Color(uiColor: .separator)).frame(height: 1)
+                            total
+                        }
+                        .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
                         .listRowBackground(HisobStyle.card)
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 12) {
                         if day == days.first { summary(totals, results: results) }
-                        LedgerDayHeader(day: day, totals: LedgerTotals(rows))
+                        LedgerDayHeader(day: day)
                     }
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 6, trailing: 0))
                 }
@@ -151,7 +163,7 @@ struct LedgerHistoryView: View {
                 }.accessibilityLabel("Filtrlarni tozalash: " + activeLabel)
             }
             if options.type == .planned {
-                let amount = LedgerMoney.text(LedgerTotals(results).planned) + " so‘m"
+                let amount = LedgerMoney.text(totals.planned) + " so‘m"
                 LabeledContent("\(results.count) ta reja", value: amount)
                     .foregroundStyle(HisobStyle.ink).font(.headline).monospacedDigit().padding(12)
                     .accessibilityElement(children: .ignore)

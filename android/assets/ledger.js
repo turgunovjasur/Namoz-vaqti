@@ -360,9 +360,10 @@
     });
   }
   function entryLabel(e) { return e.note || (isLoan(e) ? loanTitle(e) : index.cats.get(e.categoryID).name); }
-  function dayHeading(day,entries) {
-    const title=(day===today()?'Bugun · ':'')+dayName(day);
-    const {income,expense}=totals(entries), amounts=[], labels=[title];
+  function dayTotal(entries) {
+    const transactions=entries.filter(e=>!e.planned && !isLoan(e));
+    if(transactions.length<2)return '';
+    const {income,expense}=totals(transactions), amounts=[], labels=['Jami'];
     if(income) {
       amounts.push(`<span class="income">+${money(income)}</span>`);
       labels.push('Kirim '+cash(income));
@@ -371,25 +372,26 @@
       amounts.push(`<span class="negative">−${money(expense)}</span>`);
       labels.push('Chiqim '+cash(expense));
     }
-    return `<h3 class="lg-day" aria-label="${esc(labels.join(', '))}"><span>${title}</span><span class="lg-day-totals">${amounts.join(' / ')}</span></h3>`;
+    return `<div class="lg-day-total" role="group" aria-label="${esc(labels.join(', '))}"><span aria-hidden="true">Jami</span><span class="lg-day-amounts" aria-hidden="true">${amounts.join(' / ')}</span></div>`;
   }
   function groups(entries,back,limit) {
-    let last='',html='';
-    for(let i=0;i<Math.min(entries.length,limit);i++) {
-      const e=entries[i];
-      if(e.day!==last) {
-        if(last) html+='</div>';
-        // Include the entire day even if the row limit cuts through it.
-        let end=i+1;
-        while(end<entries.length && entries[end].day===e.day)end++;
-        html+=dayHeading(e.day,entries.slice(i,end))+'<div class="card lg-list">';
-        last=e.day;
+    let html='';
+    for(let start=0;start<Math.min(entries.length,limit);) {
+      const day=entries[start].day, title=(day===today()?'Bugun · ':'')+dayName(day);
+      html+=`<h3 class="lg-day">${title}</h3><div class="card lg-list">`;
+      // Include the entire day even if the row limit cuts through it.
+      let end=start;
+      while(end<entries.length && entries[end].day===day) {
+        const e=entries[end++];
+        if(end>limit)continue;
+        const c=index.cats.get(e.categoryID), status=e.planned ? TYPES.planned : isLoan(e) && !e.loanID ? LOAN_STATES[loanStatus(e)] : '';
+        const subtitle=e.dueDay && remaining(e)>0 ? 'Qaytarish muddati · '+dayName(e.dueDay) : e.note || c.archived ? catLabel(c) : '';
+        html+=button(badge(catIcon(c),catColor(c))+`<span class="lg-text"><b>${esc(entryLabel(e))}</b>${subtitle?`<small>${esc(subtitle)}</small>`:''}</span>${status?`<small class="lg-status ${e.planned?'planned':''}">${esc(status)}</small>`:''}<strong class="lg-value ${e.kind}">${e.kind==='income'?'+':'−'}${money(e.amount)}</strong>`,()=>openEntry(e.id,back),'lg-entry');
       }
-      const c=index.cats.get(e.categoryID), status=e.planned ? TYPES.planned : isLoan(e) && !e.loanID ? LOAN_STATES[loanStatus(e)] : '';
-      const subtitle=e.dueDay && remaining(e)>0 ? 'Qaytarish muddati · '+dayName(e.dueDay) : e.note || c.archived ? catLabel(c) : '';
-      html+=button(badge(catIcon(c),catColor(c))+`<span class="lg-text"><b>${esc(entryLabel(e))}</b>${subtitle?`<small>${esc(subtitle)}</small>`:''}</span>${status?`<small class="lg-status ${e.planned?'planned':''}">${esc(status)}</small>`:''}<strong class="lg-value ${e.kind}">${e.kind==='income'?'+':'−'}${money(e.amount)}</strong>`,()=>openEntry(e.id,back),'lg-entry');
+      html+=dayTotal(entries.slice(start,end))+'</div>';
+      start=end;
     }
-    return html+(last?'</div>':'');
+    return html;
   }
   function openEntry(id,back) {
     const e=index.entries.get(id); if(!e) {back();return;}
@@ -425,7 +427,7 @@
       addObserver=new IntersectionObserver(changes=>{
         for(const row of changes) row.target.classList.toggle('lg-beside-add',row.boundingClientRect.bottom>row.rootBounds.bottom);
       },{root:main,rootMargin:`0px 0px -${overlap}px 0px`,threshold:[0,1]});
-      main.querySelectorAll('.lg-day,.lg-entry').forEach(row=>addObserver.observe(row));
+      main.querySelectorAll('.lg-day-total,.lg-entry').forEach(row=>addObserver.observe(row));
     }
   }
   function balancePage(f) {
@@ -538,29 +540,30 @@
   }
   const emptyOptions = () => ({kind:'',type:'all',status:''});
   function startHistory(planned) { history={filter:defaultFilter(),options:{...emptyOptions(),type:planned?'planned':'all'},query:'',limit:80}; historyPage(); }
-  function historyRows(rows) {
-    const opt=history.options, f=history.filter, term=fold(history.query.trim());
+  function historyRows(rows,term) {
+    const opt=history.options, f=history.filter;
     return rows.filter(e=>!e.loanID && (!opt.kind || e.kind===opt.kind) && (!f.categories.length || f.categories.includes(e.categoryID)) &&
       (!term || fold(e.note).includes(term) || fold(index.cats.get(e.categoryID).name).includes(term)) &&
       (opt.type==='all' || (opt.type==='planned' && e.planned) || (opt.type==='ordinary' && !e.planned && !isLoan(e)) || (opt.type==='loan' && isLoan(e) && (!opt.status || loanStatus(e)===opt.status))));
   }
   function historyPage() {
-    const h=history,f=h.filter,all=periodEntries(f).filter(e=>!e.loanID),t=totals(all);
+    const h=history,f=h.filter,all=periodEntries(f).filter(e=>!e.loanID);
     let actionStart;
     function reset(){h.filter=defaultFilter();h.options=emptyOptions();h.limit=80;historyPage();}
     function searchOff(){h.searching=false;h.query='';historyPage();}
     function searchOn(){h.searching=true;historyPage();document.getElementById('lg-search')?.focus();}
     function updateResults(){events.length=actionStart;document.getElementById('ledger-results').innerHTML=results();}
     function results() {
-      const rows=historyRows(all),labels=[];
+      const term=fold(h.query.trim()),rows=historyRows(all,term),labels=[];
+      const t=totals(term || h.options.type==='planned' ? rows : all);
       if(f.type!=='month' || f.current!==defaultFilter().current || (!f.current && f.months.join()!==defaultFilter().months.join()))labels.push(periodName(f));
       if(h.options.kind)labels.push(KINDS[h.options.kind]);
       if(h.options.type!=='all')labels.push(h.options.status?LOAN_STATES[h.options.status]+' qarzlar':TYPES[h.options.type]);
       if(f.categories.length)labels.push(f.categories.length===1?catLabel(index.cats.get(f.categories[0])):f.categories.length+' ta kategoriya');
       let html=h.options.type==='planned'?'':`<div class="lg-count">${rows.length} ta yozuv</div>`+card(`<div class="lg-total">${glyph('down',18)}<span>Kirim</span><strong>${signedCash(t.income)}</strong></div><div class="lg-total lg-cost">${glyph('up',18)}<span>Chiqim</span><strong>${signedCash(-t.expense)}</strong></div>`,'lg-totals');
       if(labels.length)html+=button(esc(labels.join(' · '))+' ⊗',reset,'lg-filter-badge','aria-label="Filtrlarni tozalash"');
-      if(h.options.type==='planned')html+=card(detail(`${rows.length} ta reja`,cash(totals(rows).planned)));
-      if(!rows.length)html+=emptyCard('Yozuv topilmadi',h.query?'Boshqa izoh yoki kategoriya nomini qidiring.':'Boshqa davr, kategoriya yoki yozuv turini tanlang.')+(h.query?button('Qidiruvni tozalash',()=>{h.query='';historyPage();},'lg-flat'):'');
+      if(h.options.type==='planned')html+=card(detail(`${rows.length} ta reja`,cash(t.planned)));
+      if(!rows.length)html+=emptyCard('Yozuv topilmadi',term?'Boshqa izoh yoki kategoriya nomini qidiring.':'Boshqa davr, kategoriya yoki yozuv turini tanlang.')+(term?button('Qidiruvni tozalash',()=>{h.query='';historyPage();},'lg-flat'):'');
       else html+=groups(rows,historyPage,h.limit);
       if(rows.length>h.limit)html+=button('Yana ko‘rsatish',()=>{h.limit+=80;updateResults();},'lg-wide');
       return html;
