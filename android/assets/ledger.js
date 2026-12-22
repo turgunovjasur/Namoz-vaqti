@@ -779,8 +779,10 @@
       return card('<div class="lg-changes-head"><h2>O‘zgarishlar</h2><small>so‘m</small></div>'+ids.map(id=>{
         const c=index.cats.get(id),a=current.get(id)||0n,b=old.get(id)||0n;
         const open=id===selected;
-        const comparison=b?reportCompact(b)+' → '+reportCompact(a):'Oldingi davrda 0 so‘m';
-        return button(badge(catIcon(c),catColor(c))+'<span class="lg-text"><b>'+esc(catLabel(c))+'</b><small>'+comparison+'</small></span><strong class="'+changeColor(a,b)+'">'+esc(reportDelta(a,b))+'</strong>'+glyph('chevron',13),
+        const subtitle=kind==='expense'
+          ? (b?reportCompact(a):'')
+          : (b?reportCompact(b)+' → '+reportCompact(a):'Oldingi davrda 0 so‘m');
+        return button(badge(catIcon(c),catColor(c))+'<span class="lg-text"><b>'+esc(catLabel(c))+'</b>'+(subtitle?'<small>'+esc(subtitle)+'</small>':'')+'</span><strong class="'+changeColor(a,b)+'">'+esc(reportDelta(a,b))+'</strong>'+glyph('chevron',13),
           row=>select(id,row),'lg-change-row','aria-expanded="'+open+'"')+(open?details():'');
       }).join(''),'lg-changes');
     }

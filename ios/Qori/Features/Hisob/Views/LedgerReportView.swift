@@ -242,6 +242,15 @@ struct LedgerReportView: View {
         return (value > old) == (direction == .income) ? HisobStyle.green : HisobStyle.expense
     }
 
+    private func changeSubtitle(current: Decimal, previous: Decimal) -> String? {
+        if direction == .expense {
+            // With no previous spending, the amount already appears in place of the percentage.
+            return previous > 0 ? LedgerMoney.compact(current).label : nil
+        }
+        guard previous > 0 else { return "Oldingi davrda 0 so‘m" }
+        return LedgerMoney.compact(previous).label + " → " + LedgerMoney.compact(current).label
+    }
+
     private func changesCard(_ report: LedgerReport, colors: [String: Color]) -> some View {
         let old = Dictionary(uniqueKeysWithValues: report.previousCategories.map { ($0.id, $0.amount) })
         let new = Dictionary(uniqueKeysWithValues: report.categories.map { ($0.id, $0.amount) })
@@ -262,9 +271,10 @@ struct LedgerReportView: View {
                             categoryIcon(category.symbol, color: tint)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(category.displayName).font(.body.weight(.semibold))
-                                Text(a == 0 ? "Oldingi davrda 0 so‘m" :
-                                     LedgerMoney.compact(a).label + " → " + LedgerMoney.compact(b).label)
-                                    .font(.subheadline).foregroundStyle(HisobStyle.secondaryInk).minimumScaleFactor(0.78)
+                                if let subtitle = changeSubtitle(current: b, previous: a) {
+                                    Text(subtitle).font(.subheadline)
+                                        .foregroundStyle(HisobStyle.secondaryInk).minimumScaleFactor(0.78)
+                                }
                             }
                             Spacer(minLength: 0)
                             Text(LedgerReport.change(b, from: a)).monospacedDigit().bold()

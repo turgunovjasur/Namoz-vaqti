@@ -554,8 +554,18 @@ final class HisobUITests: XCTestCase {
         }
         let transport = app.buttons["hisob.reportChange.expense.transport"]
         XCTAssertTrue(transport.waitForExistence(timeout: 5))
+        XCTAssertFalse(transport.label.contains("Oldingi davrda"))
+        XCTAssertFalse(transport.label.contains("→"))
+        XCTAssertEqual(transport.label.components(separatedBy: "101,5 ming").count, 2)
         checkReportLayout()
         capture(app, "Davr-chiqim")
+        app.buttons["Keyingi davr"].tap()
+        XCTAssertTrue(app.staticTexts["Bu davrda to‘langan chiqim yo‘q."].waitForExistence(timeout: 3))
+        XCTAssertTrue(transport.label.contains("0 so‘m"))
+        XCTAssertTrue(transport.label.contains("−100%"))
+        XCTAssertFalse(transport.label.contains("101,5 ming"))
+        XCTAssertFalse(transport.label.contains("→"))
+        app.buttons["Oldingi davr"].tap()
         app.buttons["hisob.reportDirection.income"].tap()
         XCTAssertTrue(app.buttons["hisob.reportCategory.income.salary"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["hisob.reportChange.income.salary"].exists)
