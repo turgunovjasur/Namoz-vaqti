@@ -371,6 +371,54 @@ import Foundation
         }
     }
 
+    @MainActor static func checkComparison(directory: URL) {
+        let store = LedgerStore(directory: directory)
+        func day(_ key: String) -> Date { LedgerDate.date(key)! }
+        func add(_ date: String, _ id: String, _ value: String, planned: Bool = false) {
+            let kind = store.category(id)!.kind
+            precondition(store.saveEntry(kind: kind, amount: value, categoryID: id, note: "Test",
+                                         date: day(date), dueDate: id == kind.loanCategoryID ? day(date) : nil,
+                                         isPlanned: planned), store.error ?? id)
+        }
+        let a = ReportWindow(day("2025-12-30"), day("2026-01-02"))
+        let b = ReportWindow(day("2026-03-15"), day("2026-03-15"))
+        add("2025-12-29", "expense.food", "50")
+        add("2025-12-30", "income.salary", "500")
+        add("2026-01-02", "expense.food", "300")
+        add("2026-01-02", "expense.transport", "100")
+        add("2026-01-03", "income.extra", "500")
+        add("2026-03-15", "income.salary", "500")
+        add("2026-03-15", "income.gift", "100")
+        add("2026-03-15", "expense.food", "100")
+        add("2026-03-15", "expense.food", "100")
+        add("2026-03-15", "expense.shopping", "100")
+        add("2026-03-15", "expense.food", "5000", planned: true)
+        add("2026-03-15", "income.loan", "8000")
+        add("2026-03-16", "expense.food", "999")
+        precondition(store.deleteCategory("expense.transport"))
+        let comparison = LedgerComparison(store: store, first: a, second: b)
+        precondition(comparison.income.total.percent == "+20%")
+        precondition(comparison.income.categories.map(\.change.percent) == ["Yangi", "0%"])
+        precondition(comparison.expense.total.percent == "−25%")
+        precondition(comparison.expense.total.delta == -10_000)
+        let rows = comparison.expense.categories
+        precondition(rows.count == 3 && rows.reduce(Decimal.zero) { $0 + $1.change.delta } == -10_000)
+        let food = rows.first { $0.id == "expense.food" }!
+        precondition(food.change.percent == "−33,3%" && food.second.count == 2 && food.first.count == 1)
+        precondition(food.noteSummary == "«Test» bo‘yicha farq −100 so‘m.")
+        let shopping = rows.first { $0.id == "expense.shopping" }!
+        precondition(shopping.noteSummary == "«Test» faqat 2-davrda qayd etilgan (100 so‘m).")
+        precondition(rows.contains { $0.category.isArchived && $0.change.percent == "−100%" })
+        let same = LedgerComparison(store: store, first: b, second: b)
+        precondition(same.expense.total.percent == "0%" && same.expense.categories.allSatisfy { $0.change.delta == 0 && $0.noteSummary == nil })
+        let reverse = LedgerComparison(store: store, first: b, second: a)
+        precondition(reverse.expense.total.percent == "+33,3%" && reverse.income.total.percent == "−16,7%")
+        let empty = ReportWindow(day("2025-01-01"), day("2025-01-02"))
+        precondition(LedgerComparison(store: store, first: empty, second: empty).income.categories.isEmpty)
+        precondition(LedgerChange(first: 0, second: 0).percent == "0%")
+        precondition(LedgerChange(first: 10000, second: 10001).percent == "+<0,1%")
+    }
+
     @MainActor static func main() throws {
         func check(_ condition: @autoclosure () throws -> Bool, _ message: String) rethrows {
             let result = try condition()
@@ -385,6 +433,7 @@ import Foundation
         let today = LedgerDate.date("2026-11-11")!
         var clock = today
         let store = LedgerStore(directory: root, clock: { clock })
+        checkComparison(directory: root.appendingPathComponent("comparison"))
         checkPeriodReport(directory: root.appendingPathComponent("period-report"))
         checkSharedPayday(directory: root.appendingPathComponent("shared-payday"))
         checkPayCycles(directory: root.appendingPathComponent("pay-cycles"))

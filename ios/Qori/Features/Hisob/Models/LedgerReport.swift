@@ -35,6 +35,95 @@ struct ReportWindow {
     }
 }
 
+/// Amounts stay in tiyin. The first interval is always the baseline, irrespective of date order.
+struct LedgerChange {
+    let first: Decimal
+    let second: Decimal
+    var delta: Decimal { second - first }
+    var percent: String {
+        guard delta != 0 else { return "0%" }
+        guard first > 0 else { return "Yangi" }
+        var value = abs(delta) * 100 / first, rounded = Decimal()
+        NSDecimalRound(&rounded, &value, 1, .plain)
+        let digits = NSDecimalNumber(decimal: rounded).stringValue.replacingOccurrences(of: ".", with: ",")
+        return (delta > 0 ? "+" : "−") + (rounded == 0 ? "<0,1" : digits) + "%"
+    }
+
+    var transition: String { LedgerMoney.text(first) + " → " + LedgerMoney.text(second) }
+}
+
+struct LedgerComparison {
+    struct Row: Identifiable {
+        let category: LedgerCategory
+        let first: [LedgerEntry]
+        let second: [LedgerEntry]
+        let change: LedgerChange
+        var id: String { category.id }
+
+        init(category: LedgerCategory, first: [LedgerEntry], second: [LedgerEntry]) {
+            self.category = category
+            self.first = first
+            self.second = second
+            change = LedgerChange(first: first.reduce(0) { $0 + Decimal($1.amount) },
+                                  second: second.reduce(0) { $0 + Decimal($1.amount) })
+        }
+
+        // Only attribute a change to an actual recorded note. Repeated notes are grouped.
+        var noteSummary: String? {
+            func totals(_ rows: [LedgerEntry]) -> [String: Decimal] {
+                rows.reduce(into: [:]) { amounts, entry in
+                    let note = entry.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !note.isEmpty { amounts[note, default: 0] += Decimal(entry.amount) }
+                }
+            }
+            let a = totals(first), b = totals(second)
+            let changes = Set(a.keys).union(b.keys).sorted().compactMap { name -> (String, LedgerChange)? in
+                let amount = LedgerChange(first: a[name] ?? 0, second: b[name] ?? 0)
+                return amount.delta != 0 ? (name, amount) : nil
+            }
+            guard let (note, amount) = changes.max(by: { abs($0.1.delta) < abs($1.1.delta) }) else { return nil }
+            if amount.first == 0 || amount.second == 0 {
+                let period = amount.first == 0 ? "2-davrda" : "1-davrda"
+                return "«\(note)» faqat \(period) qayd etilgan (\(LedgerMoney.text(abs(amount.delta))) so‘m)."
+            }
+            return "«\(note)» bo‘yicha farq \(LedgerMoney.signedText(amount.delta)) so‘m."
+        }
+    }
+
+    struct Breakdown {
+        let kind: LedgerKind
+        let categories: [Row]
+        let total: LedgerChange
+
+        init(kind: LedgerKind, rows: [Row]) {
+            self.kind = kind
+            categories = rows.filter { $0.category.kind == kind }.sorted {
+                let a = abs($0.change.delta), b = abs($1.change.delta)
+                return a == b ? $0.id < $1.id : a > b
+            }
+            total = LedgerChange(first: categories.reduce(0) { $0 + $1.change.first },
+                                 second: categories.reduce(0) { $0 + $1.change.second })
+        }
+    }
+
+    let income: Breakdown
+    let expense: Breakdown
+
+    @MainActor init(store: LedgerStore, first: ReportWindow, second: ReportWindow) {
+        func groups(_ range: ReportWindow) -> [String: [LedgerEntry]] {
+            let rows = store.entries(from: range.first, through: range.last)
+            return Dictionary(grouping: rows.filter { !$0.isLoan && !$0.isPlanned }, by: \.categoryID)
+        }
+        let a = groups(first), b = groups(second)
+        let rows = store.state.categories.compactMap { category -> Row? in
+            guard a[category.id] != nil || b[category.id] != nil else { return nil }
+            return Row(category: category, first: a[category.id] ?? [], second: b[category.id] ?? [])
+        }
+        income = Breakdown(kind: .income, rows: rows)
+        expense = Breakdown(kind: .expense, rows: rows)
+    }
+}
+
 struct LedgerReport {
     let current: ReportWindow
     let previous: ReportWindow?

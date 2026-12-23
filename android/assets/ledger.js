@@ -277,8 +277,9 @@
     return {layer,restore(){previous.querySelector('#main').scrollTop=top;}};
   }
   let stopKeyboard=()=>{}, addObserver, reportObserver;
-  function clearLayer(){
-    document.querySelector('.lg-underlay')?.remove();
+  function clearLayer(keep){
+    const current=document.querySelector('.lg-underlay');
+    if(current && current!==keep)current.remove();
     stopKeyboard();
     addObserver?.disconnect();
     reportObserver?.disconnect();
@@ -296,12 +297,12 @@
     stopKeyboard=()=>{bar.remove();stopKeyboard=()=>{};};
   }
   function view(title,html,back,refresh,chrome={}) {
-    clearLayer();renderAgain=refresh; events=[];
+    clearLayer(chrome.underlay?.layer);renderAgain=refresh; events=[];
     App.page(title,'<div id="ledger" class="lg">'+html()+'</div>',back);
     App.chrome({kind:back?'sheet':'root',tabs:!back,...chrome});
     const root=document.getElementById('ledger'), handlers=events;
     if(chrome.underlay) {
-      document.body.insertBefore(chrome.underlay.layer,document.body.firstChild);
+      if(!chrome.underlay.layer.isConnected)document.body.insertBefore(chrome.underlay.layer,document.body.firstChild);
       root.classList.add('lg-detent');
       const scene=document.getElementById('scene'), cap=chrome.medium?'48dvh':Math.ceil(root.scrollHeight+102)+'px';
       scene.style.setProperty('--lg-height',cap);
@@ -328,17 +329,19 @@
   function datePicker(title,selected,accept,cancel,min='1900-01-01',max='9999-12-31') {
     const underlay=sheetBackground(),start=selected<min?min:selected>max?max:selected;
     let month=(validDay(start)?start:today()).slice(0,7);
-    const render=()=>view(title,()=>{
+    const render=()=>view(title,()=>calendarGrid(month,selected,accept,value=>{month=value;render();},min,max),cancel,null,{underlay});
+    render();
+  }
+  function calendarGrid(month,selected,accept,browse,min,max,through) {
       const first=localDate(month+'-01'), skip=(first.getDay()+6)%7, len=Number(monthEnd(month).slice(8));
       let days='<span></span>'.repeat(skip);
       for(let i=1;i<=len;i++) {
         const date=month+'-'+pad(i);
-        days+=button(String(i),()=>accept(date),selected===date?'lg-day selected':date===today()?'lg-day today':'lg-day',`aria-label="${esc(dayName(date))}" ${date<min||date>max?'disabled':''}`);
+        const style=selected===date||through===date?'selected':through&&date>selected&&date<through?'between':date===today()?'today':'';
+        days+=button(String(i),()=>accept(date),'lg-day '+style,`aria-label="${esc(dayName(date))}" ${date<min||date>max?'disabled':''}`);
       }
-      const move=step=>{month=shiftMonth(month,step);render();};
-      return `<div class="lg-calendar"><div class="lg-calendar-top"><label>${esc(monthName(month))} ⌄<input type="month" aria-label="Oy va yil" min="${min.slice(0,7)}" max="${max.slice(0,7)}" value="${month}" ${listen('change',el=>{if(validDay(el.value+'-01')){month=el.value;render();}})}></label>${button(glyph('back'),()=>move(-1),'',`aria-label="Oldingi oy" ${month<=min.slice(0,7)?'disabled':''}`)}${button(glyph('chevron'),()=>move(1),'',`aria-label="Keyingi oy" ${month>=max.slice(0,7)?'disabled':''}`)}</div><div class="lg-calendar-grid">${['Du','Se','Ch','Pa','Ju','Sh','Ya'].map(d=>'<small>'+d+'</small>').join('')}${days}</div></div>`;
-    },cancel,null,{underlay});
-    render();
+      const move=step=>browse(shiftMonth(month,step));
+      return `<div class="lg-calendar"><div class="lg-calendar-top"><label>${esc(monthName(month))} ⌄<input type="month" aria-label="Oy va yil" min="${min.slice(0,7)}" max="${max.slice(0,7)}" value="${month}" ${listen('change',el=>{if(validDay(el.value+'-01'))browse(el.value);})}></label>${button(glyph('back'),()=>move(-1),'',`aria-label="Oldingi oy" ${month<=min.slice(0,7)?'disabled':''}`)}${button(glyph('chevron'),()=>move(1),'',`aria-label="Keyingi oy" ${month>=max.slice(0,7)?'disabled':''}`)}</div><div class="lg-calendar-grid">${['Du','Se','Ch','Pa','Ju','Sh','Ya'].map(d=>'<small>'+d+'</small>').join('')}${days}</div></div>`;
   }
   function dayRow(label,day,fn,back,min,max,icon='calendar') {
     return button((icon?badge(icon,'var(--green)'):'')+settingLabel(label,dayName(day))+glyph('chevron',14),()=>datePicker(label,day,value=>{fn(value);back();},back,min,max),'lg-fieldrow');
@@ -458,7 +461,8 @@
         html+=recent.length ? groups(recent,home,5) : emptyCard(`Bu ${f.pay?'davr':'oy'}da yozuvlar yo‘q`,'Kirim yoki chiqimni kiritish uchun «+» tugmasini bosing.');
       }
       return html+'<div class="lg-footer">'+undoBar()+button(glyph('plus',28),add,'primary lg-add-entry','aria-label="Yozuv qo‘shish"')+'</div>';
-    },undefined,home,{actions:[headIcon('Oy hisoboti','chart',()=>startReport(f)),headIcon('Hisob sozlamalari','sliders',startSettings)]});
+    },undefined,home,{actions:[headIcon('Oy hisoboti','chart',()=>startReport(f)),headIcon('Hisob sozlamalari','sliders',startSettings),
+      headIcon('Davrlarni taqqoslash','compare',startComparison)]});
     // Keep amounts clear of the floating button as they scroll past its top edge.
     const main=document.getElementById('main'), addButton=document.querySelector('#dock .lg-add-entry');
     const overlap=main.getBoundingClientRect().bottom-addButton.getBoundingClientRect().top;
@@ -694,6 +698,119 @@
     const percent=(diff*100n+prior/2n)/prior;
     return (current>prior?'+':'−')+(percent||'<1')+'%';
   }
+  function comparisonRange(number,range,anchor,save,back) {
+    const underlay=sheetBackground();
+    let start=range?.start, end=range?.end, choosingEnd=false, month=(start||anchor||today()).slice(0,7);
+    function select(date) {
+      if(choosingEnd) end=date;
+      else { start=date; end=null; choosingEnd=true; }
+      render();
+    }
+    function field(label,day,isEnd) {
+      return button(settingLabel(label,day?reportRange(day,day):'Tanlang'),()=>{
+        choosingEnd=isEnd; month=(day||start||month).slice(0,7); render();
+      },'lg-compare-date','aria-pressed="'+(choosingEnd===isEnd)+'"'+(isEnd&&!start?' disabled':''));
+    }
+    function render() {
+      view(number+'-davr',()=>'<div class="lg-compare-pair">'+field('Boshlanishi',start,false)+field('Tugashi',end,true)+'</div>'+
+        calendarGrid(month,start,select,value=>{month=value;render();},choosingEnd?start:'1900-01-01','9999-12-31',end)+
+        button('Tasdiqlash',()=>save({type:'range',start,end}),'primary lg-wide',start&&end?'':'disabled'),back,null,{underlay});
+    }
+    render();
+  }
+
+  const magnitude=value=>value<0n?-value:value;
+  function compareAmounts(first,second,kind) {
+    const delta=second-first;
+    let percent='0%';
+    if(delta && !first) percent='Yangi';
+    else if(delta) {
+      const tenths=(magnitude(delta)*1000n+first/2n)/first;
+      percent=(delta>0n?'+':'−')+(tenths?money(tenths,1):'<0,1')+'%';
+    }
+    const tone=!delta?'muted':(kind==='income')===(delta>0n)?'income':'negative';
+    return {first,second,delta,percent,tone};
+  }
+
+  function comparisonGroups(periods,kind,key) {
+    const groups=new Map();
+    periods.forEach((entries,i)=>{
+      for(const entry of entries) {
+        const name=key(entry);
+        if(!name)continue;
+        if(!groups.has(name))groups.set(name,[[],[]]);
+        groups.get(name)[i].push(entry);
+      }
+    });
+    const sum=entries=>entries.reduce((total,e)=>total+BigInt(e.amount),0n);
+    return Array.from(groups,([id,entries])=>({id,entries,...compareAmounts(sum(entries[0]),sum(entries[1]),kind)}))
+      .sort((a,b)=>magnitude(a.delta)===magnitude(b.delta)?a.id.localeCompare(b.id):magnitude(a.delta)>magnitude(b.delta)?-1:1);
+  }
+
+  const comparisonHint=text=>'<div class="lg-compare-hint">'+glyph('info',19)+'<span>'+esc(text)+'</span></div>';
+  function startComparison() {
+    const ranges=[null,null];
+    let kind='income';
+    function period(range,i) {
+      const label=range?reportRange(range.start,range.end):'Sanani tanlang';
+      const open=()=>comparisonRange(i+1,range,i?ranges[0]?.end:ranges[1]?.start,value=>{ranges[i]=value;render();},render);
+      return button(glyph('calendar',22)+'<span class="lg-copy"><b>'+(i+1)+'-davr</b><small>'+esc(label)+'</small></span>'+glyph('chevron',16),open,'card lg-fieldrow lg-compare-period');
+    }
+    function render() {
+      view('Davrlarni taqqoslash',()=>{
+        let html=ranges.map(period).join('');
+        if(!ranges.every(Boolean))return html+comparisonHint(ranges.some(Boolean)?
+          (ranges[0]?'2':'1')+'-davrni ham tanlang. Farqlar avtomatik hisoblanadi.':
+          'Kirim va chiqimni taqqoslash uchun har ikki davrning boshlanish va tugash sanalarini tanlang.');
+        const periods=ranges.map(r=>periodEntries(r).filter(e=>!e.planned&&!isLoan(e)));
+        const [a,b]=periods.map(totals);
+        html+='<p class="lg-compare-caption">2-davrning 1-davrga nisbatan farqi</p><div class="lg-compare-pair">';
+        for(const k of ['income','expense']) {
+          const {delta,percent,tone}=compareAmounts(a[k],b[k],k);
+          const amount=reportCompact(magnitude(delta));
+          html+=button('<span>'+KINDS[k]+'<b class="'+tone+'">'+esc(percent)+'</b></span>'+
+            '<strong class="'+tone+'">'+(delta<0n?'−':delta?'+':'')+amount+(amount.endsWith('so‘m')?'':' so‘m')+'</strong>'+
+            '<small>'+reportCompact(a[k])+' → '+reportCompact(b[k])+'</small>',()=>{kind=k;render();},'lg-compare-tile','aria-pressed="'+(kind===k)+'"');
+        }
+        html+='</div>';
+        const rows=comparisonGroups(periods,kind,e=>e.kind===kind?e.categoryID:null);
+        if(!rows.length)return html+comparisonHint('Ikkala davrda ham '+KINDS[kind].toLowerCase()+' yo‘q.');
+        const total=compareAmounts(a[kind],b[kind],kind);
+        html+=section(KINDS[kind]+(total.delta>0n?' nega oshdi?':total.delta<0n?' nega kamaydi?':' o‘zgarmadi'));
+        const list=rows.map(row=>{
+          const c=index.cats.get(row.id);
+          const amounts=money(row.first)+' → '+money(row.second);
+          return button(badge(catIcon(c),'var(--green)')+'<span class="lg-copy"><b>'+esc(catLabel(c))+'</b><small>'+amounts+'</small></span>'+
+            '<span class="lg-compare-diff '+row.tone+'"><b>'+(row.delta>0n?'+':'')+money(row.delta)+'</b><b>'+esc(row.percent)+'</b></span>'+glyph('chevron',13),
+            ()=>comparisonDetail(row,ranges,render),'lg-entry');
+        }).join('');
+        html+=card(list+'<div class="lg-compare-total"><b>Jami farq</b><b class="'+total.tone+'">'+signedCash(total.delta)+'</b></div>','lg-list lg-compare-list');
+        const top=rows[0];
+        if(top.delta)html+=comparisonHint('Eng katta farq «'+index.cats.get(top.id).name+'» bo‘yicha. Summa '+cash(magnitude(top.delta))+'ga '+(top.delta>0n?'oshdi.':'kamaydi.'));
+        return html;
+      },home,render,{kind:'push'});
+    }
+    render();
+  }
+
+  function comparisonDetail(row,ranges,back) {
+    const c=index.cats.get(row.id);
+    view(catLabel(c),()=>{
+      let html=card('<div class="lg-detail"><b>2-davrdagi farq</b><b class="'+row.tone+'">'+esc(row.percent)+'</b></div>'+
+        '<h2 class="'+row.tone+'">'+signedCash(row.delta)+'</h2><small>'+money(row.first)+' → '+cash(row.second)+'</small>','lg-balance');
+      ranges.forEach((range,i)=>{
+        html+='<div class="lg-detail"><h2>'+(i+1)+'-davr</h2><small>'+reportRange(range.start,range.end)+'</small></div>';
+        const list=row.entries[i].map(e=>'<div class="lg-entry">'+badge(catIcon(c),'var(--green)')+
+          '<span class="lg-copy"><b>'+esc(entryLabel(e))+'</b><small>'+dayName(e.day)+'</small></span><span>'+money(e.amount)+'</span></div>').join('');
+        html+=card((list||'<small>Yozuvlar yo‘q</small>')+detail('Jami',cash(i?row.second:row.first)),'lg-compare-entries');
+      });
+      const top=comparisonGroups(row.entries,c.kind,e=>e.note.trim())[0];
+      if(top?.delta)html+=comparisonHint('«'+top.id+'» '+(!top.first||!top.second?
+        'faqat '+(top.first?'1':'2')+'-davrda qayd etilgan ('+cash(magnitude(top.delta))+').':'bo‘yicha farq '+signedCash(top.delta)+'.'));
+      return html;
+    },back,null,{kind:'push'});
+  }
+
   function reportData(f,kind) {
     const entries=periodEntries(f).filter(e=>!f.categories.length||f.categories.includes(e.categoryID));
     const actual=e=>!e.planned&&!isLoan(e)&&e.kind===kind;

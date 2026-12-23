@@ -3,6 +3,59 @@ import CoreImage
 import AVFAudio
 
 final class HisobUITests: XCTestCase {
+    func testCompareIndependentDateRanges() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans", "-sampleDailyTotals"]
+        app.launch()
+        func button(_ key: String) -> XCUIElement {
+            app.buttons["hisob.compare." + key]
+        }
+        func choose(_ period: Int, _ from: Int, _ through: Int) {
+            let open = button("period.\(period)")
+            XCTAssertTrue(open.waitForExistence(timeout: 5))
+            open.coordinate(withNormalizedOffset: .init(dx: 0.6, dy: 0.5)).tap()
+            let start = button("day.\(from)")
+            XCTAssertTrue(start.waitForExistence(timeout: 4))
+            start.tap()
+            XCTAssertFalse(button("apply").isEnabled)
+            XCTAssertFalse(button("day.\(from - 1)").isEnabled)
+            button("day.\(through)").tap()
+            XCTAssertTrue(button("apply").isEnabled)
+            if period == 2 { capture(app, "Taqqoslash-sanalar") }
+            button("apply").tap()
+        }
+        let compare = app.buttons["hisob.compare"]
+        XCTAssertTrue(compare.waitForExistence(timeout: 10))
+        compare.tap()
+        choose(1, 5, 6)
+        XCTAssertFalse(button("income").exists)
+        choose(2, 7, 8)
+        XCTAssertTrue(button("income").waitForExistence(timeout: 5))
+        XCTAssertTrue(button("income").isSelected)
+        XCTAssertTrue(button("category.income.gift").label.contains("−100%"))
+        XCTAssertTrue(button("category.income.salary").label.contains("Yangi"))
+        capture(app, "Taqqoslash-kirim")
+        button("expense").tap()
+        let shopping = button("category.expense.shopping")
+        XCTAssertTrue(shopping.label.contains("+100%"), shopping.label)
+        XCTAssertTrue(shopping.label.contains("+125 000"), shopping.label)
+        capture(app, "Taqqoslash-chiqim")
+        shopping.tap()
+        XCTAssertTrue(app.navigationBars["Xarid"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Bozor").count, 2)
+        capture(app, "Taqqoslash-xarid")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button("expense").isSelected)
+        button("period.2").tap()
+        button("day.5").tap()
+        app.buttons["Yopish"].tap()
+        XCTAssertTrue(shopping.label.contains("+100%"))
+        choose(2, 6, 6)
+        XCTAssertTrue(shopping.label.contains("125 000 → 125 000"), shopping.label)
+        XCTAssertTrue(shopping.label.contains("0%"), shopping.label)
+    }
+
     @available(iOS 18.0, *)
     func testVoiceOptInPersistsWithoutAccessCode() {
         continueAfterFailure = false

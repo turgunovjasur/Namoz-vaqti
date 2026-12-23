@@ -42,6 +42,7 @@
 		47C178072D9C92B002B14A64 /* AdviceCatalogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB850F1A85E102C300BEDC2A /* AdviceCatalogView.swift */; };
 		4A20F2612D6127BC25D97EE4 /* LedgerHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A44B7EC882F72F04E98DB20 /* LedgerHistoryView.swift */; };
 		B8F9F37DA4E241CCB4062D11 /* LedgerReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63C6CC48A9440CD93B62F11 /* LedgerReportView.swift */; };
+		D5BB2F45DDE34E0592ABF04A /* LedgerComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E64867ACD32449583A24FCA /* LedgerComparisonView.swift */; };
 		3ECD7C9584FB465E88379711 /* LedgerFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3554849A06124E24BB2C9B7D /* LedgerFilterSheet.swift */; };
 		4FA401A01CE2A6EB4FFB1ED6 /* PrayerPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77238318CF0D41969297A884 /* PrayerPreferences.swift */; };
 		517D8C40292FC6B7972C48EB /* NasihatStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BA16DBB52C1D7F580FA10A5 /* NasihatStore.swift */; };
@@ -187,6 +188,7 @@
 		93D074AC97637DAEACF9335E /* Tests/HisobUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/HisobUITests.swift; sourceTree = "<group>"; };
 		9A44B7EC882F72F04E98DB20 /* LedgerHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerHistoryView.swift; sourceTree = "<group>"; };
 		A63C6CC48A9440CD93B62F11 /* LedgerReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerReportView.swift; sourceTree = "<group>"; };
+		7E64867ACD32449583A24FCA /* LedgerComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerComparisonView.swift; sourceTree = "<group>"; };
 		3554849A06124E24BB2C9B7D /* LedgerFilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerFilterSheet.swift; sourceTree = "<group>"; };
 		9AC3B5AD93CBC0305C62F78F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9BA16DBB52C1D7F580FA10A5 /* NasihatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NasihatStore.swift; sourceTree = "<group>"; };
@@ -452,6 +454,7 @@
 				1FCDECB3345C48FA88594941 /* LedgerVoiceViews.swift */,
 				9A44B7EC882F72F04E98DB20 /* LedgerHistoryView.swift */,
 				A63C6CC48A9440CD93B62F11 /* LedgerReportView.swift */,
+				7E64867ACD32449583A24FCA /* LedgerComparisonView.swift */,
 				3554849A06124E24BB2C9B7D /* LedgerFilterSheet.swift */,
 			);
 			path = Views;
@@ -743,6 +746,7 @@
 				72E985FB611A4D9884D6125A /* LedgerVoiceViews.swift in Sources */,
 				4A20F2612D6127BC25D97EE4 /* LedgerHistoryView.swift in Sources */,
 				B8F9F37DA4E241CCB4062D11 /* LedgerReportView.swift in Sources */,
+				D5BB2F45DDE34E0592ABF04A /* LedgerComparisonView.swift in Sources */,
 				3ECD7C9584FB465E88379711 /* LedgerFilterSheet.swift in Sources */,
 				8AE2DC873CEA19B6EA83882F /* PrayerWidgetContent.swift in Sources */,
 				0B260B6D0245F2E3103D9044 /* PrayerWidgetSnapshot.swift in Sources */,

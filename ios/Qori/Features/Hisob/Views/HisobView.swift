@@ -172,6 +172,11 @@ struct HisobView: View {
                     Button { settings = true } label: {
                         ModuleSettingsIcon(module: .hisob)
                     }.accessibilityLabel("Hisob sozlamalari")
+                    NavigationLink { LedgerComparisonView() } label: {
+                        Image(systemName: "arrow.left.arrow.right").appIconTarget()
+                    }.accessibilityLabel("Davrlarni taqqoslash")
+                        .accessibilityIdentifier("hisob.compare")
+                        .disabled(!store.isAvailable)
                 }
             }
             .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
