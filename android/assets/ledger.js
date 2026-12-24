@@ -461,8 +461,11 @@
         html+=recent.length ? groups(recent,home,5) : emptyCard(`Bu ${f.pay?'davr':'oy'}da yozuvlar yo‘q`,'Kirim yoki chiqimni kiritish uchun «+» tugmasini bosing.');
       }
       return html+'<div class="lg-footer">'+undoBar()+button(glyph('plus',28),add,'primary lg-add-entry','aria-label="Yozuv qo‘shish"')+'</div>';
-    },undefined,home,{actions:[headIcon('Oy hisoboti','chart',()=>startReport(f)),headIcon('Hisob sozlamalari','sliders',startSettings),
-      headIcon('Davrlarni taqqoslash','compare',startComparison)]});
+    },undefined,home,{actions:[
+      headIcon('Oy hisoboti','chart',()=>startReport(f)),
+      headIcon('Davrlarni taqqoslash','compare',startComparison),
+      headIcon('Hisob sozlamalari','sliders',startSettings)
+    ]});
     // Keep amounts clear of the floating button as they scroll past its top edge.
     const main=document.getElementById('main'), addButton=document.querySelector('#dock .lg-add-entry');
     const overlap=main.getBoundingClientRect().bottom-addButton.getBoundingClientRect().top;

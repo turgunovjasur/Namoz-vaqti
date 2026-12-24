@@ -3,6 +3,35 @@ import CoreImage
 import AVFAudio
 
 final class HisobUITests: XCTestCase {
+    func testHisobHeaderActions() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans", "-sampleDailyTotals"]
+        app.launch()
+        let report = app.buttons["Oy hisoboti"]
+        let compare = app.buttons["hisob.compare"]
+        let settings = app.buttons["Hisob sozlamalari"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        for action in [report, compare, settings] {
+            XCTAssertTrue(action.isHittable)
+            XCTAssertGreaterThanOrEqual(action.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(action.frame.height, 44)
+            XCTAssertEqual(action.frame.midY, compare.frame.midY, accuracy: 1)
+        }
+        XCTAssertLessThanOrEqual(report.frame.maxX, compare.frame.minX + 1)
+        XCTAssertLessThanOrEqual(compare.frame.maxX, settings.frame.minX + 1)
+        XCTAssertEqual(compare.frame.midX - report.frame.midX, settings.frame.midX - compare.frame.midX, accuracy: 1)
+        capture(app, "Hisob-header")
+        report.tap()
+        XCTAssertTrue(app.staticTexts["hisob.reportPeriod"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        compare.tap()
+        XCTAssertTrue(app.buttons["hisob.compare.period.1"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Hisob sozlamalari"].waitForExistence(timeout: 5))
+    }
+
     func testComparisonShortcutsAndSwap() {
         continueAfterFailure = false
         let app = XCUIApplication()

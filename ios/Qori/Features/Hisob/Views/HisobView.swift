@@ -167,16 +167,16 @@ struct HisobView: View {
             .toolbar {
                 AppToolbarActions {
                     NavigationLink { LedgerReportView(filter: filter) } label: {
-                        Image(systemName: "chart.bar").appIconTarget()
+                        headerIcon("chart.bar")
                     }.accessibilityLabel(filter.reportTitle)
-                    Button { settings = true } label: {
-                        ModuleSettingsIcon(module: .hisob)
-                    }.accessibilityLabel("Hisob sozlamalari")
                     NavigationLink { LedgerComparisonView() } label: {
-                        Image(systemName: "arrow.left.arrow.right").appIconTarget()
+                        headerIcon("arrow.left.arrow.right")
                     }.accessibilityLabel("Davrlarni taqqoslash")
                         .accessibilityIdentifier("hisob.compare")
                         .disabled(!store.isAvailable)
+                    Button { settings = true } label: {
+                        headerIcon("slider.horizontal.3")
+                    }.accessibilityLabel("Hisob sozlamalari")
                 }
             }
             .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
@@ -210,6 +210,12 @@ struct HisobView: View {
             .tint(HisobStyle.green)
         }
     }
+    private func headerIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol).resizable().scaledToFit()
+            .frame(width: 22, height: 21)
+            .appIconTarget()
+    }
+
     private func balanceCard(entries: [LedgerEntry]) -> some View {
         let balance = store.closingBalance(for: filter).amount
         let planned = LedgerTotals(entries).planned
