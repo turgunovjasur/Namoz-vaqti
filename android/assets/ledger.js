@@ -714,6 +714,7 @@
     function render() {
       view(number+'-davr',()=>'<div class="lg-compare-pair">'+field('Boshlanishi',start,false)+field('Tugashi',end,true)+'</div>'+
         calendarGrid(month,start,select,value=>{month=value;render();},choosingEnd?start:'1900-01-01','9999-12-31',end)+
+        (start?'<p class="lg-compare-caption" role="status">'+(end?(daysBetween(start,end)+1)+' kun tanlandi':'Tugash sanasini tanlang')+'</p>':'')+
         button('Tasdiqlash',()=>save({type:'range',start,end}),'primary lg-wide',start&&end?'':'disabled'),back,null,{underlay});
     }
     render();
@@ -748,47 +749,91 @@
   }
 
   const comparisonHint=text=>'<div class="lg-compare-hint">'+glyph('info',19)+'<span>'+esc(text)+'</span></div>';
+  const rangeLength=r=>daysBetween(r.start,r.end)+1;
+  function dailyAverage(amount,range) {
+    const days=BigInt(rangeLength(range));
+    return (amount+days/2n)/days;
+  }
+  function recentPair(days,end=today()) {
+    return [{type:'range',start:shiftDay(end,1-2*days),end:shiftDay(end,-days)},
+            {type:'range',start:shiftDay(end,1-days),end}];
+  }
+  function comparisonNotes([first,second]) {
+    if(first.start===second.start && first.end===second.end)return 'Ikkala davr bir xil. Farqni ko‘rish uchun sanalarni o‘zgartiring.';
+    const start=first.start>second.start?first.start:second.start, end=first.end<second.end?first.end:second.end;
+    const notes=[];
+    if(start<=end)notes.push((daysBetween(start,end)+1)+' kun ikkala davrga ham kiradi.');
+    if(rangeLength(first)!==rangeLength(second))notes.push('Davrlar uzunligi har xil. Jami summalar taqqoslandi.');
+    return notes.join(' ');
+  }
+  function comparisonTile(kind,first,second,active,select) {
+    const {delta,percent,tone}=compareAmounts(first,second,kind);
+    const max=first>second?first:second;
+    function bar(n,amount){
+      const width=max?Number(amount*10000n/max)/100:0;
+      return '<small><span>'+n+'-davr</span><span>'+money(amount)+'</span></small><i aria-hidden="true"><i style="width:'+width+'%"></i></i>';
+    }
+    return button('<span>'+KINDS[kind]+glyph(active?'selected':'circle',18)+'</span>'+
+      '<strong class="'+tone+'">'+signedCash(delta)+'</strong><b class="'+tone+'">'+esc(percent)+'</b>'+
+      bar(1,first)+bar(2,second),select,'lg-compare-tile','aria-pressed="'+active+'"');
+  }
   function startComparison() {
-    const ranges=[null,null];
-    let kind='income';
+    let ranges=[null,null], kind=null;
+    const exclusion='Qarzlar va rejalashtirilgan yozuvlar hisobga olinmaydi.';
     function period(range,i) {
-      const label=range?reportRange(range.start,range.end):'Sanani tanlang';
+      const label=range?reportRange(range.start,range.end):'Sanalarni tanlang';
       const open=()=>comparisonRange(i+1,range,i?ranges[0]?.end:ranges[1]?.start,value=>{ranges[i]=value;render();},render);
-      return button(glyph('calendar',22)+'<span class="lg-copy"><b>'+(i+1)+'-davr</b><small>'+esc(label)+'</small></span>'+glyph('chevron',16),open,'card lg-fieldrow lg-compare-period');
+      const title=(i+1)+'-davr'+(range?' · '+rangeLength(range)+' kun':'');
+      return button(glyph('calendar',22)+settingLabel(title,label)+glyph('chevron',16),open,'lg-fieldrow lg-compare-period');
+    }
+    function shortcut(days) {
+      const pair=recentPair(days);
+      const label=pair.map(r=>shortDay(r.start)+' – '+shortDay(r.end)).join(' → ');
+      return button('<span class="lg-copy"><b>Oxirgi '+days+' kun</b><small>'+esc(label)+'</small></span>'+glyph('chevron',16),
+        ()=>{ranges=pair;render();},'lg-fieldrow lg-compare-period');
     }
     function render() {
+      const actions=ranges.some(Boolean)?[headText('Tozalash',()=>{ranges=[null,null];kind=null;render();})]:[];
       view('Davrlarni taqqoslash',()=>{
-        let html=ranges.map(period).join('');
-        if(!ranges.every(Boolean))return html+comparisonHint(ranges.some(Boolean)?
-          (ranges[0]?'2':'1')+'-davrni ham tanlang. Farqlar avtomatik hisoblanadi.':
-          'Kirim va chiqimni taqqoslash uchun har ikki davrning boshlanish va tugash sanalarini tanlang.');
+        const fields=ranges.map(period).join('');
+        const swap=ranges.every(Boolean)?button(glyph('loan',20),()=>{ranges.reverse();render();},'lg-compare-swap','aria-label="Davrlar o‘rnini almashtirish"'):'';
+        let html=card('<div>'+fields+'</div>'+swap,'lg-compare-dates');
+        if(!ranges.some(Boolean))return html+section('Tezkor taqqoslash')+
+          '<p class="muted">Oxirgi 7 yoki 30 kunni avvalgi shuncha kun bilan solishtiring.</p>'+card(shortcut(7)+shortcut(30),'lg-compare-quick');
+        if(!ranges.every(Boolean))return html+comparisonHint((ranges[0]?'2':'1')+'-davrni ham tanlang. Farqlar avtomatik hisoblanadi.');
+        const notes=comparisonNotes(ranges);
+        if(notes)html+=comparisonHint(notes);
         const periods=ranges.map(r=>periodEntries(r).filter(e=>!e.planned&&!isLoan(e)));
+        if(!periods.some(p=>p.length))return html+comparisonHint('Kirim va chiqim yo‘q. Boshqa sanalarni tanlang. '+exclusion);
         const [a,b]=periods.map(totals);
-        html+='<p class="lg-compare-caption">2-davrning 1-davrga nisbatan farqi</p><div class="lg-compare-pair">';
-        for(const k of ['income','expense']) {
-          const {delta,percent,tone}=compareAmounts(a[k],b[k],k);
-          const amount=reportCompact(magnitude(delta));
-          html+=button('<span>'+KINDS[k]+'<b class="'+tone+'">'+esc(percent)+'</b></span>'+
-            '<strong class="'+tone+'">'+(delta<0n?'−':delta?'+':'')+amount+(amount.endsWith('so‘m')?'':' so‘m')+'</strong>'+
-            '<small>'+reportCompact(a[k])+' → '+reportCompact(b[k])+'</small>',()=>{kind=k;render();},'lg-compare-tile','aria-pressed="'+(kind===k)+'"');
-        }
+        const selected=kind||(a.income||b.income?'income':'expense');
+        const wide=['income','expense'].some(k=>signedCash(b[k]-a[k]).length>15||money(a[k]).length+money(b[k]).length>20||compareAmounts(a[k],b[k],k).percent.length>10);
+        html+='<p class="lg-compare-caption">2-davrning 1-davrga nisbatan farqi</p><div class="lg-compare-pair lg-compare-totals'+(wide?' lg-compare-wide':'')+'">';
+        for(const k of ['income','expense'])html+=comparisonTile(k,a[k],b[k],selected===k,()=>{kind=k;render();});
         html+='</div>';
-        const rows=comparisonGroups(periods,kind,e=>e.kind===kind?e.categoryID:null);
-        if(!rows.length)return html+comparisonHint('Ikkala davrda ham '+KINDS[kind].toLowerCase()+' yo‘q.');
-        const total=compareAmounts(a[kind],b[kind],kind);
-        html+=section(KINDS[kind]+(total.delta>0n?' nega oshdi?':total.delta<0n?' nega kamaydi?':' o‘zgarmadi'));
+        const rows=comparisonGroups(periods,selected,e=>e.kind===selected?e.categoryID:null);
+        const footnote='<p class="lg-footnote">'+exclusion+'</p>';
+        if(!rows.length)return html+comparisonHint('Ikkala davrda ham '+KINDS[selected].toLowerCase()+' yo‘q.')+footnote;
+        const total=compareAmounts(a[selected],b[selected],selected);
+        if(rangeLength(ranges[0])!==rangeLength(ranges[1])) {
+          html+='<p>Kunlik o‘rtacha '+KINDS[selected].toLowerCase()+' · '+money(dailyAverage(total.first,ranges[0]))+
+            ' → '+cash(dailyAverage(total.second,ranges[1]))+'</p>';
+        }
+        html+=section(KINDS[selected]+(total.delta>0n?' nega oshdi?':total.delta<0n?' nega kamaydi?':' o‘zgarmadi'));
+        const drivers=[rows.find(r=>r.delta>0n),rows.find(r=>r.delta<0n)].filter(Boolean);
+        if(total.delta<0n)drivers.reverse();
+        if(drivers.length)html+=comparisonHint(drivers.map(r=>'«'+index.cats.get(r.id).name+'» bo‘yicha summa '+cash(magnitude(r.delta))+'ga '+(r.delta>0n?'oshdi.':'kamaydi.')).join(' '));
         const list=rows.map(row=>{
           const c=index.cats.get(row.id);
           const amounts=money(row.first)+' → '+money(row.second);
-          return button(badge(catIcon(c),'var(--green)')+'<span class="lg-copy"><b>'+esc(catLabel(c))+'</b><small>'+amounts+'</small></span>'+
+          return button(badge(catIcon(c),catColor(c))+'<span class="lg-copy"><b>'+esc(catLabel(c))+'</b><small>'+amounts+'</small></span>'+
             '<span class="lg-compare-diff '+row.tone+'"><b>'+(row.delta>0n?'+':'')+money(row.delta)+'</b><b>'+esc(row.percent)+'</b></span>'+glyph('chevron',13),
             ()=>comparisonDetail(row,ranges,render),'lg-entry');
         }).join('');
         html+=card(list+'<div class="lg-compare-total"><b>Jami farq</b><b class="'+total.tone+'">'+signedCash(total.delta)+'</b></div>','lg-list lg-compare-list');
-        const top=rows[0];
-        if(top.delta)html+=comparisonHint('Eng katta farq «'+index.cats.get(top.id).name+'» bo‘yicha. Summa '+cash(magnitude(top.delta))+'ga '+(top.delta>0n?'oshdi.':'kamaydi.'));
-        return html;
-      },home,render,{kind:'push'});
+        if(rows.some(r=>!r.first))html+='<p class="lg-footnote">«Yangi» belgisi 1-davrda summa nol bo‘lganini bildiradi. Bunda foiz hisoblanmaydi.</p>';
+        return html+footnote;
+      },home,render,{kind:'push',actions});
     }
     render();
   }
@@ -798,15 +843,15 @@
     view(catLabel(c),()=>{
       let html=card('<div class="lg-detail"><b>2-davrdagi farq</b><b class="'+row.tone+'">'+esc(row.percent)+'</b></div>'+
         '<h2 class="'+row.tone+'">'+signedCash(row.delta)+'</h2><small>'+money(row.first)+' → '+cash(row.second)+'</small>','lg-balance');
-      ranges.forEach((range,i)=>{
-        html+='<div class="lg-detail"><h2>'+(i+1)+'-davr</h2><small>'+reportRange(range.start,range.end)+'</small></div>';
-        const list=row.entries[i].map(e=>'<div class="lg-entry">'+badge(catIcon(c),'var(--green)')+
-          '<span class="lg-copy"><b>'+esc(entryLabel(e))+'</b><small>'+dayName(e.day)+'</small></span><span>'+money(e.amount)+'</span></div>').join('');
-        html+=card((list||'<small>Yozuvlar yo‘q</small>')+detail('Jami',cash(i?row.second:row.first)),'lg-compare-entries');
-      });
       const top=comparisonGroups(row.entries,c.kind,e=>e.note.trim())[0];
       if(top?.delta)html+=comparisonHint('«'+top.id+'» '+(!top.first||!top.second?
         'faqat '+(top.first?'1':'2')+'-davrda qayd etilgan ('+cash(magnitude(top.delta))+').':'bo‘yicha farq '+signedCash(top.delta)+'.'));
+      ranges.forEach((range,i)=>{
+        html+='<div class="lg-detail"><h2>'+(i+1)+'-davr · '+row.entries[i].length+' ta yozuv</h2><small>'+reportRange(range.start,range.end)+'</small></div>';
+        const list=row.entries[i].map(e=>'<div class="lg-entry">'+badge(catIcon(c),catColor(c))+
+          '<span class="lg-copy"><b>'+esc(entryLabel(e))+'</b><small>'+dayName(e.day)+'</small></span><span>'+money(e.amount)+'</span></div>').join('');
+        html+=card((list||'<small>Yozuvlar yo‘q</small>')+detail('Jami',cash(i?row.second:row.first)),'lg-compare-entries');
+      });
       return html;
     },back,null,{kind:'push'});
   }

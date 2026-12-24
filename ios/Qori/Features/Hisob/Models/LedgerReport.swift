@@ -35,6 +35,28 @@ struct ReportWindow {
     }
 }
 
+extension ReportWindow {
+    static func recentPair(days: Int, through date: Date = Date()) -> (first: ReportWindow, second: ReportWindow) {
+        let calendar = LedgerDate.calendar
+        let today = calendar.startOfDay(for: date)
+        func ago(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: -offset, to: today)! }
+        return (ReportWindow(ago(2 * days - 1), ago(days)), ReportWindow(ago(days - 1), today))
+    }
+
+    func comparisonNotes(with other: ReportWindow) -> [String] {
+        if first == other.first && last == other.last { return ["Ikkala davr bir xil. Farqni ko‘rish uchun sanalarni o‘zgartiring."] }
+        var notes = [String]()
+        let start = max(first, other.first), end = min(last, other.last)
+        if start <= end {
+            notes.append("\(ReportWindow(start, end).dayCount) kun ikkala davrga ham kiradi.")
+        }
+        if dayCount != other.dayCount {
+            notes.append("Davrlar uzunligi har xil. Jami summalar taqqoslandi.")
+        }
+        return notes
+    }
+}
+
 /// Amounts stay in tiyin. The first interval is always the baseline, irrespective of date order.
 struct LedgerChange {
     let first: Decimal
@@ -50,6 +72,14 @@ struct LedgerChange {
     }
 
     var transition: String { LedgerMoney.text(first) + " → " + LedgerMoney.text(second) }
+
+    func dailyAverage(firstDays: Int, secondDays: Int) -> LedgerChange {
+        LedgerChange(first: first / Decimal(firstDays), second: second / Decimal(secondDays))
+    }
+
+    var needsWideTile: Bool {
+        LedgerMoney.signedText(delta).count > 10 || percent.count > 10 || transition.count > 23
+    }
 }
 
 struct LedgerComparison {
@@ -94,6 +124,20 @@ struct LedgerComparison {
         let kind: LedgerKind
         let categories: [Row]
         let total: LedgerChange
+
+        // Rows are ordered by absolute change. Show the largest move in each direction.
+        var explanation: String? {
+            let up = categories.first { $0.change.delta > 0 }
+            let down = categories.first { $0.change.delta < 0 }
+            guard up != nil || down != nil else { return nil }
+            func sentence(_ row: Row) -> String {
+                let delta = row.change.delta
+                let verb = delta > 0 ? "oshdi" : "kamaydi"
+                return "«\(row.category.name)» bo‘yicha summa \(LedgerMoney.text(abs(delta))) so‘mga \(verb)."
+            }
+            let drivers = total.delta < 0 ? [down, up] : [up, down]
+            return drivers.compactMap { $0 }.map(sentence).joined(separator: " ")
+        }
 
         init(kind: LedgerKind, rows: [Row]) {
             self.kind = kind

@@ -3,6 +3,28 @@ import CoreImage
 import AVFAudio
 
 final class HisobUITests: XCTestCase {
+    func testComparisonShortcutsAndSwap() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans", "-sampleDailyTotals"]
+        app.launch()
+        func button(_ key: String) -> XCUIElement { app.buttons["hisob.compare." + key] }
+        XCTAssertTrue(app.buttons["hisob.compare"].waitForExistence(timeout: 10))
+        app.buttons["hisob.compare"].tap()
+        XCTAssertTrue(button("recent.7").waitForExistence(timeout: 4))
+        capture(app, "Taqqoslash-boshlash")
+        for days in [7, 30] {
+            button("recent.\(days)").tap()
+            let a = button("period.1").label, b = button("period.2").label
+            XCTAssertTrue(a.contains("\(days) kun") && b.contains("\(days) kun"))
+            button("swap").tap()
+            XCTAssertEqual(button("period.1").label, b.replacingOccurrences(of: "2-davr", with: "1-davr"))
+            XCTAssertEqual(button("period.2").label, a.replacingOccurrences(of: "1-davr", with: "2-davr"))
+            button("reset").tap()
+            XCTAssertFalse(button("swap").exists)
+        }
+    }
+
     func testComparisonCalendarWeekdayAlignment() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -89,6 +111,10 @@ final class HisobUITests: XCTestCase {
         XCTAssertTrue(button("category.income.gift").label.contains("−100%"))
         XCTAssertTrue(button("category.income.salary").label.contains("Yangi"))
         capture(app, "Taqqoslash-kirim")
+        button("swap").tap()
+        XCTAssertTrue(button("category.income.salary").label.contains("−100%"))
+        XCTAssertTrue(button("category.income.gift").label.contains("Yangi"))
+        button("swap").tap()
         button("expense").tap()
         let shopping = button("category.expense.shopping")
         XCTAssertTrue(shopping.label.contains("+100%"), shopping.label)
@@ -105,6 +131,10 @@ final class HisobUITests: XCTestCase {
         app.buttons["Yopish"].tap()
         XCTAssertTrue(shopping.label.contains("+100%"))
         choose(2, 6, 6)
+        XCTAssertTrue(button("expense").isSelected)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '1 kun ikkala'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Kunlik o‘rtacha chiqim'")).firstMatch.exists)
+        capture(app, "Taqqoslash-kunlik")
         XCTAssertTrue(shopping.label.contains("125 000 → 125 000"), shopping.label)
         XCTAssertTrue(shopping.label.contains("0%"), shopping.label)
     }

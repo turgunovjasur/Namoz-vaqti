@@ -1,6 +1,10 @@
 import SwiftUI
 
 private extension LedgerChange {
+    func spokenLabel(_ name: String) -> String {
+        "\(name), \(transition) so‘m, farq \(LedgerMoney.signedText(delta)) so‘m, \(percent)"
+    }
+
     func tint(for kind: LedgerKind) -> Color {
         guard delta != 0 else { return Palette.mutedInk }
         return (kind == .income) == (delta > 0) ? Palette.green : HisobStyle.red
@@ -35,41 +39,62 @@ struct LedgerComparisonView: View {
     @State private var first: ReportWindow?
     @State private var second: ReportWindow?
     @State private var editing: Period?
-    @State private var kind = LedgerKind.income
+    @State private var selection: LedgerKind?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AppSpacing.cardGap) {
-                periodButton(.first, range: first)
-                periodButton(.second, range: second)
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        periodButton(.first, range: first)
+                        Divider().padding(.leading, 14)
+                        periodButton(.second, range: second)
+                    }
+                    if let first, let second {
+                        Button {
+                            self.first = second
+                            self.second = first
+                        } label: {
+                            Image(systemName: "arrow.up.arrow.down").font(.body.bold())
+                                .frame(width: 44, height: 44).background(Palette.upcoming, in: Circle())
+                        }.foregroundStyle(Palette.green).padding(.trailing, 10)
+                            .accessibilityLabel("Davrlar o‘rnini almashtirish")
+                            .accessibilityIdentifier("hisob.compare.swap")
+                    }
+                }.background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
                 if let first, let second {
-                    let comparison = LedgerComparison(store: store, first: first, second: second)
-                    let selected = kind == .income ? comparison.income : comparison.expense
-                    Text("2-davrning 1-davrga nisbatan farqi")
-                        .font(.subheadline).foregroundStyle(Palette.mutedInk)
-                        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
-                    let layout = textSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 10))
-                                                      : AnyLayout(HStackLayout(spacing: 10))
-                    layout {
-                        tile(comparison.income)
-                        tile(comparison.expense)
-                    }
-                    if selected.categories.isEmpty {
-                        Text(kind == .income ? "Ikkala davrda ham kirim yo‘q." : "Ikkala davrda ham chiqim yo‘q.")
-                            .foregroundStyle(Palette.mutedInk).padding(.vertical)
-                    } else {
-                        breakdown(selected, first: first, second: second)
-                    }
+                    results(first: first, second: second)
                 } else {
-                    ComparisonHint(text: first == nil && second == nil
-                        ? "Kirim va chiqimni taqqoslash uchun har ikki davrning boshlanish va tugash sanalarini tanlang."
-                        : "\(first == nil ? "1" : "2")-davrni ham tanlang. Farqlar avtomatik hisoblanadi.")
+                    if first == nil && second == nil {
+                        Text("Tezkor taqqoslash").font(.title3.bold()).padding(.top, 8)
+                        Text("Oxirgi 7 yoki 30 kunni avvalgi shuncha kun bilan solishtiring.")
+                            .font(.subheadline).foregroundStyle(Palette.mutedInk)
+                        VStack(spacing: 0) {
+                            shortcut(7)
+                            Divider().padding(.leading, 14)
+                            shortcut(30)
+                        }.background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
+                    } else {
+                        ComparisonHint(text: "\(first == nil ? "1" : "2")-davrni ham tanlang. Farqlar avtomatik hisoblanadi.")
+                    }
                 }
             }.padding(AppSpacing.pageInset).frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Palette.paper).foregroundStyle(Palette.ink)
         .navigationTitle("Davrlarni taqqoslash").navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            if first != nil || second != nil {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        first = nil
+                        second = nil
+                        selection = nil
+                    } label: { Image(systemName: "arrow.counterclockwise") }
+                        .accessibilityLabel("Davrlarni qayta tanlash").accessibilityIdentifier("hisob.compare.reset")
+                }
+            }
+        }
         .sheet(item: $editing) { period in
             ComparisonRangePicker(title: period.label, value: period == .first ? first : second,
                                   anchor: (period == .first ? second?.first : first?.last) ?? Date()) { window in
@@ -79,64 +104,126 @@ struct LedgerComparisonView: View {
         .tint(Palette.green)
     }
 
+    private func shortcut(_ days: Int) -> some View {
+        let pair = ReportWindow.recentPair(days: days)
+        return Button {
+            first = pair.first
+            second = pair.second
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Oxirgi \(days) kun").font(.headline)
+                    Text(pair.first.label + " → " + pair.second.label)
+                        .font(.subheadline).foregroundStyle(Palette.mutedInk)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(Palette.green)
+            }.padding(14).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("hisob.compare.recent.\(days)")
+    }
+
+    @ViewBuilder private func results(first: ReportWindow, second: ReportWindow) -> some View {
+        let comparison = LedgerComparison(store: store, first: first, second: second)
+        let kind = selection ?? (comparison.income.categories.isEmpty ? LedgerKind.expense : .income)
+        let selected = kind == .income ? comparison.income : comparison.expense
+        let notes = first.comparisonNotes(with: second)
+        if !notes.isEmpty { ComparisonHint(text: notes.joined(separator: " ")) }
+        if comparison.income.categories.isEmpty && comparison.expense.categories.isEmpty {
+            LedgerEmptyView(title: "Kirim va chiqim yo‘q", message: "Boshqa sanalarni tanlang. Qarzlar va rejalashtirilgan yozuvlar hisobga olinmaydi.")
+        } else {
+            Text("2-davrning 1-davrga nisbatan farqi")
+                .font(.subheadline).foregroundStyle(Palette.mutedInk)
+                .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            let wide = comparison.income.total.needsWideTile || comparison.expense.total.needsWideTile
+            let layout = textSize >= .xLarge || wide ? AnyLayout(VStackLayout(spacing: 10))
+                                               : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+            layout {
+                tile(comparison.income, active: kind == .income)
+                tile(comparison.expense, active: kind == .expense)
+            }
+            if selected.categories.isEmpty {
+                ComparisonHint(text: kind == .income ? "Ikkala davrda ham kirim yo‘q." : "Ikkala davrda ham chiqim yo‘q.")
+            } else {
+                if first.dayCount != second.dayCount {
+                    let average = selected.total.dailyAverage(firstDays: first.dayCount, secondDays: second.dayCount)
+                    Text("Kunlik o‘rtacha " + kind.title.lowercased() + " · " + average.transition + " so‘m")
+                        .font(.subheadline.weight(.medium)).monospacedDigit()
+                }
+                breakdown(selected, first: first, second: second)
+            }
+            Text("Qarzlar va rejalashtirilgan yozuvlar hisobga olinmaydi.")
+                .font(.footnote).foregroundStyle(Palette.mutedInk)
+        }
+    }
+
     private func periodButton(_ period: Period, range: ReportWindow?) -> some View {
         Button { editing = period } label: {
             HStack(spacing: 12) {
                 Image(systemName: "calendar").font(.title2).foregroundStyle(Palette.green)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(period.label).font(.headline)
-                    Text(range?.title ?? "Sanani tanlang").font(.subheadline).foregroundStyle(Palette.mutedInk)
+                    Text(period.label + (range.map { " · \($0.dayCount) kun" } ?? ""))
+                        .font(.subheadline).foregroundStyle(Palette.mutedInk)
+                    Text(range?.title ?? "Sanalarni tanlang").font(.body.weight(.semibold))
                 }
-                Spacer()
-                Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.green)
-            }.padding(.horizontal, 16).padding(.vertical, 10)
-                .background(Palette.card, in: RoundedRectangle(cornerRadius: AppRadius.card))
-                .contentShape(Rectangle())
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.mutedInk)
+            }.padding(.horizontal, 14).padding(.vertical, 10).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("hisob.compare.period.\(period.id)")
     }
 
-    private func tile(_ section: LedgerComparison.Breakdown) -> some View {
-        let active = section.kind == kind
+    private func tile(_ section: LedgerComparison.Breakdown, active: Bool) -> some View {
         let amount = section.total
-        let compact = LedgerMoney.compact(amount.delta, signed: true)
         let color = amount.tint(for: section.kind)
         let shape = RoundedRectangle(cornerRadius: AppRadius.card)
-        return Button {
-            kind = section.kind
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 3) {
-                        Text(section.kind.title).font(.headline)
-                        Spacer(minLength: 0)
-                        amount.badge.foregroundStyle(color)
-                    }.fixedSize(horizontal: false, vertical: true).lineLimit(1)
-                    VStack(alignment: .leading) {
-                        Text(section.kind.title).font(.headline)
-                        amount.badge.foregroundStyle(color)
-                    }
+        let maximum = max(amount.first, amount.second)
+        return Button { selection = section.kind } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text(section.kind.title).font(.headline)
+                    Spacer(minLength: 2)
+                    Image(systemName: active ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(active ? Palette.green : Palette.mutedInk)
                 }
-                Text(compact.label + (compact.suffix == "so‘m" ? "" : " so‘m"))
+                Text(LedgerMoney.signedText(amount.delta) + " so‘m")
                     .font(.title3.bold()).monospacedDigit().foregroundStyle(color)
-                    .lineLimit(1).minimumScaleFactor(0.55)
-                Text(LedgerMoney.compact(amount.first).label + " → " + LedgerMoney.compact(amount.second).label)
-                    .font(.subheadline).foregroundStyle(Palette.mutedInk)
-                    .lineLimit(1).minimumScaleFactor(0.65)
+                    .fixedSize(horizontal: false, vertical: true)
+                amount.badge.foregroundStyle(color)
+                bar(1, amount.first, maximum, Palette.mutedInk)
+                bar(2, amount.second, maximum, Palette.green)
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(active ? Palette.upcoming : Palette.card, in: shape)
                 .overlay(shape.stroke(active ? Palette.green : Color.clear, lineWidth: 1.5))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain)
-            .accessibilityLabel(section.kind.title + ", " + amount.transition + " so‘m, farq "
-                                + LedgerMoney.signedText(amount.delta) + " so‘m, " + amount.percent)
+            .accessibilityLabel(amount.spokenLabel(section.kind.title))
+            .accessibilityHint("Kategoriyalar bo‘yicha farqlarni ko‘rsatadi")
             .accessibilityAddTraits(active ? .isSelected : [])
             .accessibilityIdentifier("hisob.compare." + section.kind.rawValue)
     }
 
+    private func bar(_ period: Int, _ value: Decimal, _ maximum: Decimal, _ tint: Color) -> some View {
+        let ratio = maximum == 0 ? 0 : NSDecimalNumber(decimal: value / maximum).doubleValue
+        return VStack(alignment: .leading, spacing: 4) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 3) {
+                    Text("\(period)-davr").foregroundStyle(Palette.mutedInk).fixedSize()
+                    Spacer(minLength: 0)
+                    Text(LedgerMoney.text(value)).fixedSize()
+                }
+                Text("\(period)-davr · " + LedgerMoney.text(value))
+            }.font(.footnote).monospacedDigit()
+            GeometryReader { proxy in
+                Capsule().fill(tint).frame(width: proxy.size.width * CGFloat(ratio))
+            }.frame(height: 5).background(Palette.mutedInk.opacity(0.12), in: Capsule())
+        }.padding(.top, 3)
+    }
+
     @ViewBuilder private func breakdown(_ section: LedgerComparison.Breakdown, first: ReportWindow, second: ReportWindow) -> some View {
+        let kind = section.kind
         let delta = section.total.delta
         let word = delta > 0 ? "nega oshdi?" : delta < 0 ? "nega kamaydi?" : "o‘zgarmadi"
         Text(kind.title + " " + word).font(.title2.bold()).padding(.top, 4)
+        if let explanation = section.explanation { ComparisonHint(text: explanation) }
         VStack(spacing: 0) {
             ForEach(section.categories) { row in
                 if row.id != section.categories.first?.id { Divider().padding(.leading, 56) }
@@ -144,7 +231,10 @@ struct LedgerComparisonView: View {
                     ComparisonDetails(row: row, first: first, second: second)
                 } label: {
                     category(row)
-                }.buttonStyle(.plain).accessibilityIdentifier("hisob.compare.category." + row.id)
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(row.change.spokenLabel(row.category.displayName))
+                    .accessibilityHint("Ikkala davrdagi yozuvlarni ko‘rsatadi")
+                    .accessibilityIdentifier("hisob.compare.category." + row.id)
             }
             HStack {
                 Text("Jami farq")
@@ -153,15 +243,15 @@ struct LedgerComparisonView: View {
                     .foregroundStyle(section.total.tint(for: kind)).minimumScaleFactor(0.65)
             }.font(.headline).padding(14).background(Palette.upcoming)
         }.background(Palette.card).clipShape(RoundedRectangle(cornerRadius: AppRadius.card))
-        if let top = section.categories.first, top.change.delta != 0 {
-            let direction = top.change.delta > 0 ? "oshdi" : "kamaydi"
-            ComparisonHint(text: "Eng katta farq «\(top.category.name)» bo‘yicha. Summa \(LedgerMoney.text(abs(top.change.delta))) so‘mga \(direction).")
+        if section.categories.contains(where: { $0.change.first == 0 }) {
+            Text("«Yangi» belgisi 1-davrda summa nol bo‘lganini bildiradi. Bunda foiz hisoblanmaydi.")
+                .font(.footnote).foregroundStyle(Palette.mutedInk)
         }
     }
 
     private func category(_ row: LedgerComparison.Row) -> some View {
         let amount = row.change
-        let stacked = textSize >= .xxLarge
+        let stacked = textSize >= .xLarge || amount.transition.count > 23 || amount.percent.count > 10
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5)) : AnyLayout(HStackLayout(spacing: 5))
         return HStack(spacing: 8) {
             ComparisonIcon(category: row.category)
@@ -169,13 +259,13 @@ struct LedgerComparisonView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(row.category.displayName).font(.subheadline.weight(.semibold))
                     Text(amount.transition).font(.caption).foregroundStyle(Palette.mutedInk)
-                        .lineLimit(stacked ? nil : 2).minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
                     Text(LedgerMoney.signedText(amount.delta)).font(.subheadline.bold())
                     Text(amount.percent).font(.footnote.weight(.semibold))
                 }.monospacedDigit().foregroundStyle(amount.tint(for: row.category.kind))
-                    .lineLimit(1).minimumScaleFactor(0.65).layoutPriority(1)
+                    .lineLimit(stacked ? nil : 1).minimumScaleFactor(0.85).layoutPriority(1)
             }
             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.mutedInk)
         }.padding(.horizontal, 12).padding(.vertical, 10).contentShape(Rectangle())
@@ -183,10 +273,13 @@ struct LedgerComparisonView: View {
 }
 
 private struct ComparisonIcon: View {
+    @EnvironmentObject private var store: LedgerStore
+    @Environment(\.colorScheme) private var scheme
     let category: LedgerCategory
     var body: some View {
+        let color = HisobStyle.categoryAccent(category, in: store.state.categories, scheme: scheme, fallback: Palette.green)
         Image(systemName: category.symbol).font(.body.weight(.medium)).frame(width: 34, height: 34)
-            .foregroundStyle(Palette.green).background(Palette.upcoming, in: RoundedRectangle(cornerRadius: 10))
+            .foregroundStyle(color).background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
             .accessibilityHidden(true)
     }
 }
@@ -203,18 +296,18 @@ private struct ComparisonDetails: View {
             LazyVStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("2-davrdagi farq").font(.headline)
+                    Text("2-davrdagi farq").font(.headline)
                         Spacer()
                         change.badge.foregroundStyle(tint)
                     }
                     Text(LedgerMoney.signedText(change.delta) + " so‘m")
                         .monospacedDigit().font(.largeTitle.bold()).foregroundStyle(tint)
-                        .lineLimit(1).minimumScaleFactor(0.55)
+                        .lineLimit(2).minimumScaleFactor(0.75)
                     Text(change.transition + " so‘m").foregroundStyle(Palette.mutedInk)
                 }.padding().background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: AppRadius.card))
+                if let note = row.noteSummary { ComparisonHint(text: note) }
                 period("1-davr", window: first, entries: row.first, total: change.first)
                 period("2-davr", window: second, entries: row.second, total: change.second)
-                if let note = row.noteSummary { ComparisonHint(text: note) }
             }.padding(AppSpacing.pageInset)
         }.background(Palette.paper).foregroundStyle(Palette.ink)
             .navigationTitle(row.category.displayName).navigationBarTitleDisplayMode(.inline)
@@ -224,7 +317,7 @@ private struct ComparisonDetails: View {
     private func period(_ title: String, window: ReportWindow, entries: [LedgerEntry], total: Decimal) -> some View {
         VStack(spacing: 8) {
             HStack {
-                Text(title).font(.title3.bold())
+                Text(title + " · \(entries.count) ta yozuv").font(.headline)
                 Spacer()
                 Text(window.title).font(.subheadline).foregroundStyle(Palette.mutedInk)
             }
@@ -306,15 +399,18 @@ private struct ComparisonRangePicker: View {
                     }
                     if choosingMonth {
                         HStack(spacing: 0) {
+                            let minimum = choosingEnd ? start.map { LedgerMonth($0) } : nil
+                            let minMonth = minimum?.year == month.year ? minimum?.month ?? 1 : 1
                             Picker("Oy", selection: Binding(get: { month.month }, set: {
                                 month = LedgerMonth(year: month.year, month: $0)
                             })) {
-                                ForEach(1...12, id: \.self) { Text(LedgerMonth.names[$0 - 1]) }
+                                ForEach(minMonth...12, id: \.self) { Text(LedgerMonth.names[$0 - 1]) }
                             }
                             Picker("Yil", selection: Binding(get: { month.year }, set: {
-                                month = LedgerMonth(year: $0, month: month.month)
+                                let lower = minimum?.year == $0 ? minimum?.month ?? 1 : 1
+                                month = LedgerMonth(year: $0, month: max(lower, month.month))
                             })) {
-                                ForEach(1900...9999, id: \.self) { Text(String($0)) }
+                                ForEach((minimum?.year ?? 1900)...9999, id: \.self) { Text(String($0)) }
                             }
                         }.pickerStyle(.wheel)
                         Button("Kunni tanlash") { choosingMonth = false }.font(.headline)
@@ -323,14 +419,20 @@ private struct ComparisonRangePicker: View {
                     }
                 }
             }
+            if let start, let end {
+                Text("\(ReportWindow(start, end).dayCount) kun tanlandi")
+                    .font(.subheadline).foregroundStyle(Palette.mutedInk)
+            } else if choosingEnd {
+                Text("Tugash sanasini tanlang").font(.subheadline).foregroundStyle(Palette.mutedInk)
+            }
             Button("Tasdiqlash") {
                 if let start, let end { apply(ReportWindow(start, end)); dismiss() }
-            }.buttonStyle(AppPrimaryButtonStyle()).disabled(start == nil || end == nil)
+            }.buttonStyle(AppPrimaryButtonStyle()).disabled(choosingMonth || start == nil || end == nil)
                 .accessibilityIdentifier("hisob.compare.apply")
         }
         .padding(16).foregroundStyle(Palette.ink).tint(Palette.green)
         .presentationDragIndicator(.visible)
-        .presentationDetents(textSize >= .xxLarge ? [.large] : [.height(570), .large])
+        .presentationDetents(textSize >= .xLarge ? [.large] : [.height(610), .large])
     }
 
     private func field(_ label: String, day: Date?, isEnd: Bool) -> some View {
@@ -355,9 +457,11 @@ private struct ComparisonRangePicker: View {
     }
 
     private func arrow(_ step: Int) -> some View {
-        Button { month = month.shifted(by: step) } label: {
+        let target = month.shifted(by: step)
+        let beforeStart = choosingEnd && start.map { target.key < LedgerMonth($0).key } == true
+        return Button { month = target } label: {
             Image(systemName: step < 0 ? "chevron.left" : "chevron.right").appIconTarget()
-        }.disabled(month.shifted(by: step) == month)
+        }.disabled(target == month || (step < 0 && beforeStart))
             .accessibilityLabel(step < 0 ? "Oldingi oy" : "Keyingi oy")
     }
 
@@ -390,8 +494,8 @@ private struct ComparisonRangePicker: View {
                 choosingEnd = true
             }
         } label: {
-            Text(String(number)).font(.body.weight(endpoint ? .semibold : .regular))
-                .foregroundStyle(endpoint ? .white : Palette.ink)
+            Text(String(number)).font(.body.weight(endpoint || calendar.isDateInToday(date) ? .semibold : .regular))
+                .foregroundStyle(endpoint ? .white : calendar.isDateInToday(date) ? Palette.green : Palette.ink)
                 .frame(maxWidth: .infinity, minHeight: 42)
                 .background { if endpoint { Circle().fill(Palette.buttonGreen).padding(2) } }
                 .background {
