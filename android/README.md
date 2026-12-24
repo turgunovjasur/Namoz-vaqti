@@ -1,6 +1,6 @@
 # Yordamchi — Android
 
-Telegram orqali tarqatiladigan fayl — `output/android/Yordamchi-1.2.apk`. Minimal tizim Android 8.0 (API 26). Ekranlar telefondagi Android System WebView orqali ochiladi. Qur’on matnlari, tajvid shriftlari, ikkita kitob va hududlar ro‘yxati APK ichiga joylanadi. Hisob, eslatma va o‘qish ma’lumotlari ilovaning xususiy papkasida saqlanadi.
+Telegram orqali tarqatiladigan fayl — `output/android/Yordamchi-1.3.apk`. Minimal tizim Android 8.0 (API 26). Ekranlar telefondagi Android System WebView orqali ochiladi. Qur’on matnlari, tajvid shriftlari, ikkita kitob va hududlar ro‘yxati APK ichiga joylanadi. Hisob, eslatma va o‘qish ma’lumotlari ilovaning xususiy papkasida saqlanadi.
 
 Yangilash uchun APKni o‘rnatilgan Yordamchi ustiga oching va «Yangilash»ni tanlang. Eski ilovani o‘chirmang va ma’lumotlarini tozalamang. Android yangilashni rad etsa, o‘rnatilgan versiya va imzo mosligini tekshiring.
 
