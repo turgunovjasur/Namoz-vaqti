@@ -419,7 +419,26 @@ import Foundation
         precondition(LedgerChange(first: 10000, second: 10001).percent == "+<0,1%")
     }
 
+    static func checkMonthGrids() {
+        // 1 January 1900 was a Monday. Advance independently of Calendar.weekday.
+        var column = 0
+        let calendar = LedgerDate.calendar
+        for year in 1900...9999 {
+            let leap = year.isMultiple(of: 4) && (!year.isMultiple(of: 100) || year.isMultiple(of: 400))
+            let lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+            for (index, length) in lengths.enumerated() {
+                let month = LedgerMonth(year: year, month: index + 1)
+                let grid = month.mondayFirstGrid
+                precondition(LedgerMonth(grid.first) == month && calendar.component(.day, from: grid.first) == 1)
+                precondition(grid.slots.lowerBound == 1 - column && grid.slots.upperBound == length, month.key)
+                column = (column + length) % 7
+            }
+        }
+        print("PASS: Monday-first calendar for all 97,200 months in 1900–9999")
+    }
+
     @MainActor static func main() throws {
+        checkMonthGrids()
         func check(_ condition: @autoclosure () throws -> Bool, _ message: String) rethrows {
             let result = try condition()
             precondition(result, message)

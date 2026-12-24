@@ -362,16 +362,17 @@ private struct ComparisonRangePicker: View {
     }
 
     private var grid: some View {
-        let first = calendar.startOfDay(for: LedgerDate.date(month.key + "-01")!)
-        let offset = (calendar.component(.weekday, from: first) + 5) % 7
-        let count = calendar.range(of: .day, in: .month, for: first)!.count
+        let grid = month.mondayFirstGrid
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 3) {
             ForEach(["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"], id: \.self) { day in
                 Text(day).font(.footnote.weight(.medium)).foregroundStyle(Palette.mutedInk)
             }
-            ForEach(0..<offset, id: \.self) { _ in Color.clear.frame(height: 1) }
-            ForEach(1...count, id: \.self) { number in
-                dayButton(number, date: calendar.date(byAdding: .day, value: number - 1, to: first)!)
+            ForEach(grid.slots, id: \.self) { number in
+                if number > 0 {
+                    dayButton(number, date: calendar.date(byAdding: .day, value: number - 1, to: grid.first)!)
+                } else {
+                    Color.clear.frame(height: 1).accessibilityHidden(true)
+                }
             }
         }
     }

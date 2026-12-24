@@ -275,6 +275,15 @@ struct LedgerMonth: Equatable, Hashable {
     var key: String { String(format: "%04d-%02d", year, month) }
     var title: String { "\(Self.names[month - 1]) \(year)" }
     static let names = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"]
+    /// Nonpositive slots pad the first week without reusing any day number as a cell ID.
+    var mondayFirstGrid: (first: Date, slots: ClosedRange<Int>) {
+        let calendar = LedgerDate.calendar
+        let first = calendar.date(from: DateComponents(year: year, month: month, day: 1))!
+        let padding = (calendar.component(.weekday, from: first) + 5) % 7
+        let count = calendar.range(of: .day, in: .month, for: first)!.count
+        return (first, (1 - padding)...count)
+    }
+
     func shifted(by value: Int) -> LedgerMonth {
         let index = min(9999 * 12 + 11, max(1900 * 12, year * 12 + month - 1 + value))
         return LedgerMonth(year: index / 12, month: index % 12 + 1)

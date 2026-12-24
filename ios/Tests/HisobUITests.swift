@@ -3,6 +3,59 @@ import CoreImage
 import AVFAudio
 
 final class HisobUITests: XCTestCase {
+    func testComparisonCalendarWeekdayAlignment() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-previewOpenLoans", "-sampleDailyTotals"]
+        app.launch()
+        let compare = app.buttons["hisob.compare"]
+        XCTAssertTrue(compare.waitForExistence(timeout: 10))
+        compare.tap()
+        app.buttons["hisob.compare.period.1"].tap()
+        XCTAssertTrue(app.buttons["hisob.compare.day.1"].waitForExistence(timeout: 5))
+
+        let calendar = Calendar(identifier: .gregorian)
+        let weekdays = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"]
+        var month = try XCTUnwrap(calendar.dateInterval(of: .month, for: Date())?.start)
+        // A single snapshot per month keeps all geometry checks on the same rendered frame.
+        for index in 0..<12 {
+            if index > 0 {
+                app.buttons["Oldingi oy"].tap()
+                month = try XCTUnwrap(calendar.date(byAdding: .month, value: -1, to: month))
+            }
+            let label = "\(calendar.component(.year, from: month))-\(calendar.component(.month, from: month))"
+            capture(app, "Kalendar-" + label)
+            var headers = [String: CGFloat]()
+            var days = [Int: CGRect]()
+            func collect(_ item: XCUIElementSnapshot) {
+                if item.elementType == .staticText && weekdays.contains(item.label) {
+                    headers[item.label] = item.frame.midX
+                }
+                if item.elementType == .button, item.identifier.hasPrefix("hisob.compare.day."),
+                   let number = Int(item.identifier.split(separator: ".").last ?? "") {
+                    XCTAssertNil(days.updateValue(item.frame, forKey: number), "\(label) duplicate \(number)")
+                }
+                item.children.forEach(collect)
+            }
+            collect(try app.snapshot())
+            let expected = try XCTUnwrap(calendar.range(of: .day, in: .month, for: month))
+            XCTAssertEqual(days.keys.sorted(), Array(expected), label)
+            var previous: CGRect?
+            for number in expected {
+                let date = try XCTUnwrap(calendar.date(byAdding: .day, value: number - 1, to: month))
+                let weekday = (calendar.component(.weekday, from: date) + 5) % 7
+                let frame = try XCTUnwrap(days[number])
+                let x = try XCTUnwrap(headers[weekdays[weekday]])
+                XCTAssertEqual(frame.midX, x, accuracy: 2, "\(label)-\(number) should be under \(weekdays[weekday])")
+                if let previous {
+                    if weekday == 0 { XCTAssertGreaterThan(frame.midY, previous.midY, label) }
+                    else { XCTAssertEqual(frame.midY, previous.midY, accuracy: 2, label) }
+                }
+                previous = frame
+            }
+        }
+    }
+
     func testCompareIndependentDateRanges() {
         continueAfterFailure = false
         let app = XCUIApplication()
